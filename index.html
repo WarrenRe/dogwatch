@@ -259,13 +259,9 @@
   <!-- Gesture-Gated Privacy-First Entry Portal (Design Guidelines §6) -->
   <main id="entry-gate" class="fixed inset-0 z-50 flex items-center justify-center p-5 bg-[#05070d]/95 backdrop-blur-xl transition-opacity duration-500" aria-label="NEUROGRID Entry Portal">
     <div class="spatial-card max-w-md w-full p-7 text-center">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-400/40 bg-cyan-400/10 text-cyan-300 text-xs font-mono-tech tracking-widest uppercase mb-4">
-        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-        UrbanMasque Spatial AR
-      </div>
-      <h1 class="text-3xl font-bold tracking-tight text-white mb-2">NEUROGRID <span class="text-cyan-400 font-mono-tech text-lg align-middle">v2.1</span></h1>
+      <h1 class="text-3xl font-bold tracking-tight text-white mb-2">NEUROGRID <span class="text-cyan-400 font-mono-tech text-lg align-middle">v2.0</span></h1>
       <p class="text-slate-300 text-sm leading-relaxed mb-6">
-        Real-time WebAR face-tracking Profiler HUD. Camera processing runs <strong class="text-white">100% locally in your browser</strong>—zero frames leave your device, zero tracking.
+        A Real-time WatchDogs inspired WebAR face-tracking Profiler HUD. Camera processing runs <strong class="text-white">100% locally in your browser</strong>—zero frames leave your device, zero tracking.
       </p>
       <div class="flex flex-col gap-3">
         <button id="start-camera-btn" type="button" class="pill-btn btn-trace w-full py-3 text-sm font-bold tracking-wider uppercase">
@@ -275,7 +271,8 @@
           Launch Desktop Preview (No Camera)
         </button>
       </div>
-      <p id="gate-status" class="font-mono-tech text-xs text-cyan-300/90 mt-4 min-h-[18px]" role="status" aria-live="polite"></p>
+      <p class="text-right text-[10px] text-slate-400/90 mt-3" style="font-family: 'Courier New', Courier, monospace;">an Urbanmasque experience</p>
+      <p id="gate-status" class="font-mono-tech text-xs text-cyan-300/90 mt-3 min-h-[18px]" role="status" aria-live="polite"></p>
     </div>
   </main>
 
