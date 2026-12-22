@@ -178,7 +178,7 @@
       box-shadow: 0 0 26px rgba(255, 30, 66, 0.9);
     }
 
-    /* Creative Mobile Compact Mode: keep 80%+ of phone screen open for AR camera */
+    /* True Mobile-First AR Camera Layout (<640px): single-row top bar (~44px) + slim bottom dock (~108px) = ~82% clear AR view */
     @media (max-width: 639px) {
       .pill-btn {
         min-height: 34px;
@@ -194,10 +194,24 @@
       #bottom-ui-container.mobile-expanded #mobile-ticker {
         display: none;
       }
+      #desktop-tools {
+        display: none;
+      }
+      #desktop-tools.mobile-tools-open {
+        display: flex;
+        position: fixed;
+        top: 58px;
+        right: 10px;
+        z-index: 35;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px;
+      }
     }
     @media (min-width: 640px) {
       #mobile-ticker,
-      #mobile-expand-btn {
+      #mobile-expand-btn,
+      #mobile-tools-btn {
         display: none !important;
       }
     }
@@ -249,7 +263,7 @@
         <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
         UrbanMasque Spatial AR
       </div>
-      <h1 class="text-3xl font-bold tracking-tight text-white mb-2">NEUROGRID <span class="text-cyan-400 font-mono-tech text-lg align-middle">v2.0</span></h1>
+      <h1 class="text-3xl font-bold tracking-tight text-white mb-2">NEUROGRID <span class="text-cyan-400 font-mono-tech text-lg align-middle">v2.1</span></h1>
       <p class="text-slate-300 text-sm leading-relaxed mb-6">
         Real-time WebAR face-tracking Profiler HUD. Camera processing runs <strong class="text-white">100% locally in your browser</strong>—zero frames leave your device, zero tracking.
       </p>
@@ -277,92 +291,98 @@
 
   <!-- Modern Spatial HUD Overlay -->
   <div id="ui-overlay" class="fixed inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-5 pointer-events-none opacity-0 transition-opacity duration-500">
-    <!-- Top Row: Compact Telemetry Pill + Brand + Comfort/Camera Controls -->
-    <header class="flex items-start justify-between gap-2 flex-wrap">
-      <div class="spatial-card px-3 py-2 sm:px-4 sm:py-3 pointer-events-auto flex items-center gap-3">
+    <!-- Top Row: Guaranteed Single-Row on Mobile (Never Covers Face Reticle!) -->
+    <header class="flex items-center justify-between gap-2 flex-nowrap">
+      <div class="spatial-card px-3 py-1.5 sm:px-4 sm:py-2.5 pointer-events-auto flex items-center gap-2.5">
+        <span id="status-dot" class="status-dot shrink-0"></span>
         <div>
-          <div class="flex items-center gap-2">
-            <span id="status-dot" class="status-dot"></span>
+          <div class="flex items-center gap-1.5 leading-none">
             <span class="text-xs sm:text-sm font-bold tracking-wider text-white">NEUROGRID</span>
-            <span class="font-mono-tech text-[10px] sm:text-[11px] text-cyan-300/90">v2.0</span>
+            <span class="font-mono-tech text-[10px] sm:text-[11px] text-cyan-300/90">v2.1</span>
           </div>
-          <div class="flex items-center gap-2 sm:gap-3 mt-0.5 sm:mt-1 font-mono-tech text-[10px] sm:text-[11px] text-slate-300">
-            <span><strong id="tracking-status" class="text-rose-400">SCANNING</strong></span>
+          <div class="hidden sm:flex items-center gap-2.5 mt-1 font-mono-tech text-[11px] text-slate-300">
+            <span>LOCK: <strong id="tracking-status" class="text-rose-400">SCANNING</strong></span>
             <span class="opacity-40">|</span>
-            <span><strong id="cam-mode-label" class="text-cyan-300">FRONT</strong></span>
-            <span class="opacity-40 hidden sm:inline">|</span>
-            <span class="hidden sm:inline">FPS: <strong id="fps-label" class="text-slate-100">--</strong></span>
+            <span>CAM: <strong id="cam-mode-label" class="text-cyan-300">FRONT</strong></span>
+            <span class="opacity-40">|</span>
+            <span>FPS: <strong id="fps-label" class="text-slate-100">--</strong></span>
           </div>
         </div>
       </div>
 
-      <!-- Top-Right Orbiter Utility Bar (Flip, Optical AR, Calm Motion, Audio) -->
-      <nav class="spatial-card p-1 sm:p-1.5 flex items-center gap-1 sm:gap-1.5 flex-wrap pointer-events-auto" aria-label="Scanner Controls">
-        <button id="flip-cam-btn" type="button" class="pill-btn" title="Switch Front / Rear Camera (C)">
+      <!-- Compact Mobile Quick Icons (Flip + Settings) + Desktop Full Orbiter -->
+      <div class="flex items-center gap-1.5 pointer-events-auto">
+        <button id="flip-cam-btn" type="button" class="pill-btn spatial-card !rounded-full !px-2.5 sm:!px-3.5" title="Switch Front / Rear Camera (C)">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
           <span class="hidden sm:inline">Flip</span>
         </button>
-        <button id="optical-btn" type="button" class="pill-btn" aria-pressed="false" title="High-contrast luminous theme for XREAL Aura optical lenses (O)">Aura</button>
-        <button id="motion-btn" type="button" class="pill-btn" aria-pressed="false" title="Reduce motion & scan animations (M)">Calm</button>
-        <button id="audio-btn" type="button" class="pill-btn" aria-pressed="true" title="Toggle soft spatial audio cues (V)">Audio</button>
-      </nav>
+        <button id="mobile-tools-btn" type="button" class="pill-btn spatial-card !rounded-full !px-2.5" aria-expanded="false" title="Display and Audio Options">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <nav id="desktop-tools" class="spatial-card p-1 sm:p-1.5 flex items-center gap-1.5" aria-label="Scanner Controls">
+          <button id="optical-btn" type="button" class="pill-btn" aria-pressed="false" title="High-contrast luminous theme for XREAL Aura optical lenses (O)">Aura AR</button>
+          <button id="motion-btn" type="button" class="pill-btn" aria-pressed="false" title="Reduce motion & scan animations (M)">Calm</button>
+          <button id="audio-btn" type="button" class="pill-btn" aria-pressed="true" title="Toggle soft spatial audio cues (V)">Audio</button>
+        </nav>
+      </div>
     </header>
 
-    <!-- Bottom Row: Compact Mobile Ticker / Roomy Desktop Target Dossier -->
+    <!-- Bottom Row: Ultra-Slim Mobile AR Dock (~15% screen) / Roomy Desktop Target Dossier -->
     <section id="bottom-ui-container" class="w-full max-w-2xl mx-auto pointer-events-auto translate-y-3 opacity-0 transition-all duration-500" aria-label="Target Profile Analysis">
-      <div class="spatial-card p-3 sm:p-5">
-        <div class="flex items-center justify-between gap-2 flex-wrap mb-2 sm:mb-3">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-400/40 font-mono-tech text-[11px] font-semibold tracking-wider text-cyan-300 uppercase">
+      <div class="spatial-card p-2.5 sm:p-5">
+        <!-- Mobile Slim 1-Row Live Ticker (above buttons on mobile; hidden on desktop) -->
+        <div id="mobile-ticker" class="flex items-center justify-between gap-2 rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-1.5 mb-2 cursor-pointer" title="Tap to expand full 4-field dossier">
+          <div class="min-w-0">
+            <div id="mobile-vocation-text" class="text-xs font-semibold text-white truncate">AWAITING TARGET</div>
+            <div id="mobile-sub-text" class="font-mono-tech text-[10px] text-rose-300/90 truncate">Tap for full intel</div>
+          </div>
+          <span id="mobile-expand-btn" class="font-mono-tech text-[10px] text-cyan-300 shrink-0 px-2 py-0.5 rounded-full border border-cyan-400/40 bg-cyan-400/10" aria-expanded="false">+ Intel ▴</span>
+        </div>
+
+        <!-- Desktop Header + Shared 3-Button Action Row (Exploit | Skip Trace | Neon-Green/Bright-Red Lock) -->
+        <div class="flex items-center justify-between gap-2 sm:mb-3">
+          <div class="hidden sm:flex items-center gap-2.5 min-w-0">
+            <span class="px-2.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-400/40 font-mono-tech text-[11px] font-semibold tracking-wider text-cyan-300 uppercase">
               Target Dossier
             </span>
-            <span id="subject-id" class="font-mono-tech text-[11px] sm:text-xs text-slate-300 truncate">ID // STANDBY</span>
-            <button id="mobile-expand-btn" type="button" class="pill-btn !min-h-[26px] !py-0.5 !px-2.5 !text-[10px] font-mono-tech text-cyan-200" aria-expanded="false" title="Expand full 4-field dossier">
-              + Details
-            </button>
+            <span id="subject-id" class="font-mono-tech text-xs text-slate-300 truncate">ID // STANDBY</span>
           </div>
-          <div class="flex items-center gap-1.5 sm:gap-2">
-            <button id="trigger-exploit-btn" type="button" class="pill-btn btn-exploit" title="Run simulated profile breach pulse (E)">
+          <div class="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+            <button id="trigger-exploit-btn" type="button" class="pill-btn btn-exploit w-full sm:w-auto" title="Run simulated profile breach pulse (E)">
               <span class="sm:hidden">Exploit</span>
               <span class="hidden sm:inline">Trigger Exploit</span>
             </button>
-            <button id="skip-trace-btn" type="button" class="pill-btn btn-trace" title="Rescan and pull next target profile (Space)">
+            <button id="skip-trace-btn" type="button" class="pill-btn btn-trace w-full sm:w-auto" title="Rescan and pull next target profile (Space)">
               Skip Trace
             </button>
-            <button id="freeze-btn" type="button" class="pill-btn btn-lock" aria-pressed="false" title="Lock / Freeze current target profile (F)">
+            <button id="freeze-btn" type="button" class="pill-btn btn-lock w-full sm:w-auto" aria-pressed="false" title="Lock / Freeze current target profile (F)">
               Lock
             </button>
           </div>
         </div>
 
-        <!-- Ultra-slim 1-row Mobile Ticker (collapsed default on phones: leaves 80%+ screen open) -->
-        <div id="mobile-ticker" class="flex items-center justify-between gap-2 rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 cursor-pointer" title="Tap to expand full dossier">
-          <div class="min-w-0">
-            <div id="mobile-vocation-text" class="text-xs font-semibold text-white truncate">AWAITING TARGET</div>
-            <div id="mobile-sub-text" class="font-mono-tech text-[10px] text-rose-300/90 truncate">Tap + Details for full intel</div>
-          </div>
-          <span class="font-mono-tech text-[10px] text-cyan-300 shrink-0">INTEL ▾</span>
-        </div>
-
-        <!-- Full 4-Field Dossier Grid (always visible on desktop; expands on tap on mobile) -->
-        <div id="dossier-details" class="grid grid-cols-2 gap-2 sm:gap-2.5 text-xs sm:text-sm" role="status" aria-live="polite">
-          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 sm:px-3.5 sm:py-2.5">
+        <!-- Full 4-Field Dossier Grid (always visible on desktop; expands cleanly above buttons on mobile) -->
+        <div id="dossier-details" class="grid grid-cols-2 gap-1.5 sm:gap-2.5 text-xs sm:text-sm mt-2 sm:mt-0" role="status" aria-live="polite">
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5">
             <div class="font-mono-tech text-[9px] sm:text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Vocation</div>
             <div id="vocation-text" class="font-semibold text-white truncate">AWAITING TARGET</div>
           </div>
-          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 sm:px-3.5 sm:py-2.5">
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5">
             <div class="font-mono-tech text-[9px] sm:text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Asset Index</div>
             <div id="asset-text" class="font-semibold text-white truncate">--</div>
           </div>
-          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 sm:px-3.5 sm:py-2.5">
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5">
             <div class="font-mono-tech text-[9px] sm:text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Data Bias</div>
             <div id="bias-text" class="font-semibold text-slate-100 truncate">--</div>
           </div>
-          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 sm:px-3.5 sm:py-2.5">
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5">
             <div class="font-mono-tech text-[9px] sm:text-[10px] tracking-widest text-rose-300/90 uppercase mb-0.5">Vice Profile</div>
             <div id="vice-text" class="font-semibold text-rose-200 truncate">--</div>
           </div>
         </div>
+        <button id="mobile-collapse-btn" type="button" class="hidden w-full mt-2 font-mono-tech text-[10px] text-cyan-300/90 py-1 text-center">
+          ▾ Collapse Intel
+        </button>
       </div>
     </section>
   </div>
@@ -391,7 +411,10 @@
     const audioBtn = document.getElementById('audio-btn');
     const triggerExploitBtn = document.getElementById('trigger-exploit-btn');
     const skipTraceBtn = document.getElementById('skip-trace-btn');
+    const mobileToolsBtn = document.getElementById('mobile-tools-btn');
+    const desktopTools = document.getElementById('desktop-tools');
     const mobileExpandBtn = document.getElementById('mobile-expand-btn');
+    const mobileCollapseBtn = document.getElementById('mobile-collapse-btn');
     const mobileTicker = document.getElementById('mobile-ticker');
     const mobileVocationEl = document.getElementById('mobile-vocation-text');
     const mobileSubEl = document.getElementById('mobile-sub-text');
@@ -847,13 +870,19 @@
     function toggleMobileDossier() {
       audio.click();
       const expanded = bottomUiContainer.classList.toggle('mobile-expanded');
-      if (mobileExpandBtn) {
-        mobileExpandBtn.setAttribute('aria-expanded', String(expanded));
-        mobileExpandBtn.textContent = expanded ? '− Compact' : '+ Details';
-      }
+      if (mobileExpandBtn) mobileExpandBtn.setAttribute('aria-expanded', String(expanded));
+      if (mobileCollapseBtn) mobileCollapseBtn.classList.toggle('hidden', !expanded);
     }
-    if (mobileExpandBtn) mobileExpandBtn.addEventListener('click', toggleMobileDossier);
     if (mobileTicker) mobileTicker.addEventListener('click', toggleMobileDossier);
+    if (mobileCollapseBtn) mobileCollapseBtn.addEventListener('click', toggleMobileDossier);
+
+    if (mobileToolsBtn && desktopTools) {
+      mobileToolsBtn.addEventListener('click', () => {
+        audio.click();
+        const open = desktopTools.classList.toggle('mobile-tools-open');
+        mobileToolsBtn.setAttribute('aria-expanded', String(open));
+      });
+    }
 
     opticalBtn.addEventListener('click', () => {
       audio.click();
