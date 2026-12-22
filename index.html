@@ -353,6 +353,10 @@
     let modelsReady = false;
     let latestDetections = [];
     let smoothBox = null;
+    let lastValidBox = null;
+    let lastValidScore = 0.96;
+    let lastFaceSeenAt = 0;
+    const LOCK_HOLD_MS = 650; // Prevents single-frame flicker from dropping or snapping the lock
     let lastTrackingState = 'INACTIVE';
     let exploitUntil = 0;
     let animTimers = new WeakMap();
@@ -514,82 +518,108 @@
     async function runDetection() {
       if (demoMode || !modelsReady || video.readyState < 3) return;
       try {
-        latestDetections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 }));
+        latestDetections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 }));
       } catch {}
     }
 
-    function lerp(a, b, t) { return a + (b - a) * t; }
+    function smoothCoord(curr, target, deadzone = 4.5) {
+      const delta = target - curr;
+      if (Math.abs(delta) < deadzone) return curr;
+      // Gentle smoothing for small jitters, slightly quicker catch-up for real head turns
+      const factor = Math.abs(delta) > 45 ? 0.16 : 0.085;
+      return curr + delta * factor;
+    }
 
     function drawModernReticle(ctx, box, score, now) {
       const isExploit = now < exploitUntil;
-      const accent = isExploit ? '#f43f5e' : (document.body.classList.contains('optical-ar') ? '#38f8ff' : '#22d3ee');
-      const pad = 12;
+      const accent = isExploit ? '#ff335c' : (document.body.classList.contains('optical-ar') ? '#4dfcff' : '#22e6ff');
+      const pad = 16;
       const x = box.x - pad;
       const y = box.y - pad;
       const w = box.width + pad * 2;
       const h = box.height + pad * 2;
-      const corner = Math.max(18, Math.min(34, w * 0.16));
+      const corner = Math.max(26, Math.min(46, w * 0.22));
+      const midX = x + w / 2;
+      const midY = y + h / 2;
 
       ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = 14;
-      ctx.lineCap = 'round';
 
-      // Clean precision corner brackets
-      ctx.beginPath();
-      // Top-left
-      ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
-      // Top-right
-      ctx.moveTo(x + w - corner, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + corner);
-      // Bottom-right
-      ctx.moveTo(x + w, y + h - corner); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - corner, y + h);
-      // Bottom-left
-      ctx.moveTo(x + corner, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - corner);
-      ctx.stroke();
-
-      // Subtle inner hairline frame
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = isExploit ? 'rgba(244,63,94,0.35)' : 'rgba(34,211,238,0.22)';
-      ctx.lineWidth = 1;
+      // 1) Pronounced inner tactical tracking frame
+      ctx.strokeStyle = isExploit ? 'rgba(255, 51, 92, 0.58)' : 'rgba(34, 230, 255, 0.52)';
+      ctx.lineWidth = 1.6;
       ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
 
-      // Gentle vertical scan beam (disabled in Calm Motion)
+      // 2) Subtle midpoint alignment ticks on all 4 edges
+      const tick = 10;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(midX, y - 4); ctx.lineTo(midX, y + tick);
+      ctx.moveTo(midX, y + h - tick); ctx.lineTo(midX, y + h + 4);
+      ctx.moveTo(x - 4, midY); ctx.lineTo(x + tick, midY);
+      ctx.moveTo(x + w - tick, midY); ctx.lineTo(x + w + 4, midY);
+      ctx.stroke();
+
+      // 3) Bold, luminous outer corner brackets (dual-pass glow + bright core)
+      const traceCorners = () => {
+        ctx.beginPath();
+        ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
+        ctx.moveTo(x + w - corner, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + corner);
+        ctx.moveTo(x + w, y + h - corner); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - corner, y + h);
+        ctx.moveTo(x + corner, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - corner);
+      };
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4.5;
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 22;
+      traceCorners();
+      ctx.stroke();
+
+      // Crisp bright core highlight inside brackets so lines pop on bright rooms
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = isExploit ? '#ffd6df' : '#d8fcff';
+      ctx.lineWidth = 1.5;
+      traceCorners();
+      ctx.stroke();
+
+      // 4) Pronounced smooth vertical scan beam (disabled in Calm Motion)
       if (!calmMotion) {
-        const scanPct = (Math.sin(now * 0.0028) + 1) * 0.5;
+        const scanPct = (Math.sin(now * 0.0024) + 1) * 0.5;
         const scanY = y + 8 + scanPct * (h - 16);
         const grad = ctx.createLinearGradient(x, scanY, x + w, scanY);
         grad.addColorStop(0, 'transparent');
-        grad.addColorStop(0.5, isExploit ? 'rgba(244,63,94,0.85)' : 'rgba(34,211,238,0.7)');
+        grad.addColorStop(0.5, isExploit ? 'rgba(255, 51, 92, 0.95)' : 'rgba(34, 230, 255, 0.9)');
         grad.addColorStop(1, 'transparent');
         ctx.strokeStyle = grad;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(x + 8, scanY);
         ctx.lineTo(x + w - 8, scanY);
         ctx.stroke();
       }
 
-      // Un-mirror badge text when stage is mirrored so numbers stay right-reading
+      // 5) High-contrast un-mirrored status tag
       const label = isExploit ? 'BREACH ACTIVE' : `LOCK ${Math.round((score || 0.96) * 100)}%`;
       ctx.save();
       const isMirrored = stage.classList.contains('mirrored');
       if (isMirrored) {
-        ctx.translate(x + w, y - 10);
+        ctx.translate(x + w, y - 12);
         ctx.scale(-1, 1);
       } else {
-        ctx.translate(x, y - 10);
+        ctx.translate(x, y - 12);
       }
-      ctx.font = '600 12px "JetBrains Mono", monospace';
+      ctx.font = '700 12px "JetBrains Mono", monospace';
       const tw = ctx.measureText(label).width;
-      ctx.fillStyle = 'rgba(10, 14, 24, 0.82)';
-      ctx.fillRect(0, -18, tw + 14, 22);
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.88)';
+      ctx.fillRect(0, -20, tw + 16, 24);
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(0, -18, tw + 14, 22);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillText(label, 7, -3);
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(0, -20, tw + 16, 24);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(label, 8, -4);
       ctx.restore();
 
       ctx.restore();
@@ -617,14 +647,14 @@
       let score = 0.96;
 
       if (demoMode) {
-        // Simulated gentle floating face target in desktop preview mode
         const bw = Math.min(260, w * 0.28);
         const bh = bw * 1.15;
         const driftX = calmMotion ? 0 : Math.sin(now * 0.0012) * 26;
         const driftY = calmMotion ? 0 : Math.cos(now * 0.0009) * 14;
         activeBox = { x: (w - bw) / 2 + driftX, y: (h - bh) / 2 - 36 + driftY, width: bw, height: bh };
+        lastValidBox = activeBox;
+        lastFaceSeenAt = now;
       } else if (latestDetections.length > 0 && video.videoWidth > 0) {
-        // Map video coordinates accurately onto object-fit: cover viewport
         const scale = Math.max(w / video.videoWidth, h / video.videoHeight);
         const renderW = video.videoWidth * scale;
         const renderH = video.videoHeight * scale;
@@ -639,6 +669,13 @@
           width: b.width * scale,
           height: b.height * scale
         };
+        lastValidBox = activeBox;
+        lastValidScore = score;
+        lastFaceSeenAt = now;
+      } else if (lastValidBox && (now - lastFaceSeenAt) < LOCK_HOLD_MS) {
+        // Hold steady lock across brief single-frame misses so reticle never flickers or jumps
+        activeBox = lastValidBox;
+        score = lastValidScore;
       }
 
       const state = activeBox ? 'ACTIVE' : 'INACTIVE';
@@ -651,14 +688,15 @@
         if (!smoothBox || calmMotion) {
           smoothBox = { ...activeBox };
         } else {
-          smoothBox.x = lerp(smoothBox.x, activeBox.x, 0.25);
-          smoothBox.y = lerp(smoothBox.y, activeBox.y, 0.25);
-          smoothBox.width = lerp(smoothBox.width, activeBox.width, 0.25);
-          smoothBox.height = lerp(smoothBox.height, activeBox.height, 0.25);
+          smoothBox.x = smoothCoord(smoothBox.x, activeBox.x, 5.0);
+          smoothBox.y = smoothCoord(smoothBox.y, activeBox.y, 5.0);
+          smoothBox.width = smoothCoord(smoothBox.width, activeBox.width, 6.0);
+          smoothBox.height = smoothCoord(smoothBox.height, activeBox.height, 6.0);
         }
         drawModernReticle(ctx, smoothBox, score, now);
       } else {
         smoothBox = null;
+        lastValidBox = null;
         if (trackingStatus.textContent !== 'SCANNING') {
           trackingStatus.textContent = 'SCANNING';
           trackingStatus.className = 'text-rose-400';
