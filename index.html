@@ -1,456 +1,777 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DogWatchv01</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="DogWatch / NEUROGRID — Modern privacy-first WebAR face-tracking Profiler HUD." />
+  <meta name="referrer" content="no-referrer" />
+  <title>NEUROGRID // DogWatch AR Profiler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    :root {
+      --bg-glass: rgba(10, 14, 24, 0.74);
+      --border-glass: rgba(148, 163, 184, 0.24);
+      --accent: #22d3ee;
+      --alert: #f43f5e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
 
-        body {
-            font-family: 'Orbitron', sans-serif;
-            background-color: #000;
-            color: #00e5e5; /* Teal color */
-            overflow: hidden;
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
-        }
+    /* High-contrast luminous theme for XREAL Aura optical see-through AR lenses (black = transparent) */
+    body.optical-ar {
+      --bg-glass: rgba(0, 0, 0, 0.0);
+      --border-glass: rgba(34, 211, 238, 0.9);
+      --accent: #38f8ff;
+      --alert: #ff4d6d;
+      --text-main: #ffffff;
+      --text-muted: #d1f5ff;
+    }
 
-        #video, #canvas {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%) scaleX(-1); /* Flip video horizontally */
-            min-width: 100%;
-            min-height: 100%;
-            width: auto;
-            height: auto;
-            object-fit: cover;
-        }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #05070d;
+      color: var(--text-main);
+      font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
 
-        #video { z-index: -1; }
-        #canvas { z-index: 10; }
+    /* Fullscreen Camera + AR Reticle Layer */
+    #stage {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #11192d 0%, #05070d 72%);
+    }
+    #video, #canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.25s ease;
+    }
+    #stage.mirrored #video,
+    #stage.mirrored #canvas {
+      transform: scaleX(-1);
+    }
+    #video { z-index: 1; }
+    #canvas { z-index: 2; pointer-events: none; }
 
-        .hud-element {
-            border: 1px solid rgba(0, 229, 229, 0.3);
-            background: rgba(0, 20, 20, 0.1);
-            backdrop-filter: blur(2px);
-            box-shadow: 0 0 5px rgba(0, 229, 229, 0.2), 0 0 10px rgba(0, 229, 229, 0.2) inset;
-            position: relative;
-        }
+    /* Subtle modern spatial vignette (disabled in Optical AR) */
+    #vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 58%, rgba(5, 7, 13, 0.58) 100%);
+      transition: opacity 0.3s ease;
+    }
+    body.optical-ar #vignette { opacity: 0; }
 
-        .hud-text { text-shadow: 0 0 5px rgba(0, 229, 229, 0.7); }
-        .title-text {
-            position: relative;
-            color: #00e5e5;
-            text-shadow: 0 0 8px rgba(0, 229, 229, 1);
-            line-height: 1;
-        }
-        .title-text::before {
-            content: attr(data-text);
-            position: absolute;
-            left: 1px;
-            top: 1px;
-            color: #ff0000; /* Red shadow */
-            z-index: -1;
-            text-shadow: none;
-            opacity: 0.8;
-            transform: rotate(0.5deg);
-        }
+    /* Modern Frosted Spatial Glass Panels */
+    .spatial-card {
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 18px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+    body.optical-ar .spatial-card {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      box-shadow: 0 0 16px rgba(56, 248, 255, 0.35);
+      border-width: 1.5px;
+    }
 
-        .corner-bracket {
-            position: absolute;
-            width: 15px;
-            height: 15px;
-            border-color: #00e5e5;
-            border-style: solid;
-        }
-        .corner-bracket.top-left { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
-        .corner-bracket.top-right { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
-        .corner-bracket.bottom-left { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
-        .corner-bracket.bottom-right { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      user-select: none;
+    }
+    .pill-btn:hover,
+    .pill-btn:focus-visible {
+      border-color: var(--accent);
+      background: rgba(34, 211, 238, 0.16);
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: #041019;
+      border-color: var(--accent);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
+    }
 
-        #loading-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: #000; z-index: 100; display: flex;
-            justify-content: center; align-items: center; flex-direction: column;
-            transition: opacity 0.5s ease-out;
-        }
-        
-        .spinner {
-            border: 4px solid rgba(0, 229, 229, 0.2);
-            border-left-color: #00e5e5;
-            border-radius: 50%; width: 50px; height: 50px;
-            animation: spin 1s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-exploit {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.24), rgba(190, 18, 60, 0.34));
+      border-color: rgba(244, 63, 94, 0.65);
+      color: #ffe4e6;
+    }
+    .btn-exploit:hover,
+    .btn-exploit:focus-visible {
+      background: rgba(244, 63, 94, 0.36);
+      border-color: #fb7185;
+      box-shadow: 0 0 22px rgba(244, 63, 94, 0.42);
+    }
+    .btn-trace {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(14, 116, 144, 0.32));
+      border-color: rgba(34, 211, 238, 0.65);
+      color: #ecfeff;
+    }
+    .btn-trace:hover,
+    .btn-trace:focus-visible {
+      background: rgba(34, 211, 238, 0.32);
+      border-color: #67e8f9;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.42);
+    }
 
-        .glyph-container {
-            padding: 0.5rem;
-            cursor: pointer;
-            transition: background-color 0.2s, transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
-        }
-        .glyph-container.pressed svg { color: #ff0000; text-shadow: 0 0 8px #ff0000; }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      display: inline-block;
+      background: var(--alert);
+      box-shadow: 0 0 10px var(--alert);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+    .status-dot.active {
+      background: #34d399;
+      box-shadow: 0 0 12px #34d399;
+    }
 
-        @keyframes blink-effect {
-            50% { opacity: 0.6; text-shadow: 0 0 8px rgba(255, 0, 0, 0.8); }
-        }
-        .blinking-text { animation: blink-effect 1.5s linear infinite; }
+    /* Exploit breach banner animation */
+    @keyframes breachFlash {
+      0% { opacity: 0; transform: translateY(-6px); }
+      15% { opacity: 1; transform: translateY(0); }
+      85% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-6px); }
+    }
+    .breach-toast {
+      animation: breachFlash 2.6s ease forwards;
+    }
 
-        @keyframes exploit-pulse {
-            50% { color: #ff3333; text-shadow: 0 0 12px #00e5e5; }
-        }
-        .pulsating-exploit {
-            color: #ff0000;
-            animation: exploit-pulse 1.5s linear infinite;
-        }
-
-        @keyframes skiptrace-pulse {
-            50% { color: #33ffff; text-shadow: 0 0 12px #ff0000; }
-        }
-        .pulsating-skiptrace {
-            color: #00e5e5;
-            animation: skiptrace-pulse 1.5s linear infinite;
-        }
-
-        .ripple {
-            position: absolute;
-            border-radius: 50%;
-            background-color: rgba(0, 229, 229, 0.7);
-            transform: scale(0);
-            animation: ripple-effect 0.6s ease-out;
-            pointer-events: none;
-        }
-        @keyframes ripple-effect {
-            to { transform: scale(4); opacity: 0; }
-        }
-    </style>
+    body.calm-motion *,
+    body.calm-motion *::before,
+    body.calm-motion *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
 </head>
-<body class="bg-black">
-
-    <div id="loading-overlay">
-        <div class="spinner"></div>
-        <p id="loading-text" class="mt-4 hud-text">Initializing Neural Interface...</p>
+<body>
+  <!-- Gesture-Gated Privacy-First Entry Portal (Design Guidelines §6) -->
+  <main id="entry-gate" class="fixed inset-0 z-50 flex items-center justify-center p-5 bg-[#05070d]/95 backdrop-blur-xl transition-opacity duration-500" aria-label="NEUROGRID Entry Portal">
+    <div class="spatial-card max-w-md w-full p-7 text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-400/40 bg-cyan-400/10 text-cyan-300 text-xs font-mono-tech tracking-widest uppercase mb-4">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        UrbanMasque Spatial AR
+      </div>
+      <h1 class="text-3xl font-bold tracking-tight text-white mb-2">NEUROGRID <span class="text-cyan-400 font-mono-tech text-lg align-middle">v2.0</span></h1>
+      <p class="text-slate-300 text-sm leading-relaxed mb-6">
+        Real-time WebAR face-tracking Profiler HUD. Camera processing runs <strong class="text-white">100% locally in your browser</strong>—zero frames leave your device, zero tracking.
+      </p>
+      <div class="flex flex-col gap-3">
+        <button id="start-camera-btn" type="button" class="pill-btn btn-trace w-full py-3 text-sm font-bold tracking-wider uppercase">
+          Initialize AR Camera
+        </button>
+        <button id="start-demo-btn" type="button" class="pill-btn w-full py-2.5 text-xs text-slate-300">
+          Launch Desktop Preview (No Camera)
+        </button>
+      </div>
+      <p id="gate-status" class="font-mono-tech text-xs text-cyan-300/90 mt-4 min-h-[18px]" role="status" aria-live="polite"></p>
     </div>
+  </main>
 
+  <!-- Live AR Stage -->
+  <div id="stage" class="mirrored">
     <video id="video" autoplay muted playsinline></video>
     <canvas id="canvas"></canvas>
+    <div id="vignette"></div>
+  </div>
 
-    <div id="ui-overlay" class="absolute top-0 left-0 w-full h-full pointer-events-none opacity-0 transition-opacity duration-1000">
-        
-        <!-- Top UI Container -->
-        <div class="absolute top-4 left-4 right-4 flex justify-between items-start">
-            <!-- Left Column: Status and Title -->
-            <div class="flex-grow">
-                <!-- System Status Box -->
-                <div class="p-1 hud-element min-w-0 bg-gray-900/70 backdrop-blur-sm mb-2">
-                    <div class="corner-bracket top-left"></div><div class="corner-bracket top-right"></div>
-                    <div class="corner-bracket bottom-left"></div><div class="corner-bracket bottom-right"></div>
-                    <h3 class="hud-text text-[10px] leading-tight truncate">SYSTEM STATUS</h3>
-                    <p class="text-[9px] mt-1 hud-text truncate">CORE_TEMP: 42.5C</p>
-                    <p class="text-[9px] hud-text truncate">API_LINK: ACTIVE</p>
-                    <p class="text-[9px] hud-text truncate">NET_LATENCY: 12ms</p>
-                    <p class="text-[9px] hud-text truncate">TRACKING_LOCK: <span id="tracking-status" class="text-red-500">INACTIVE</span></p>
-                </div>
-                <!-- Title -->
-                <div>
-                    <div class="title-text text-lg" data-text="NEUROGRID">NEUROGRID</div>
-                    <div class="title-text text-xs" data-text="v1.0">v1.0</div>
-                </div>
-            </div>
-            <!-- Right Glyph Bar -->
-            <div id="right-glyph-bar" class="flex flex-col space-y-2 pl-4 pointer-events-auto">
-                <!-- Glyphs are added here by JS -->
-            </div>
+  <!-- Floating Exploit Toast -->
+  <div id="toast-slot" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none" aria-live="assertive"></div>
+
+  <!-- Modern Spatial HUD Overlay -->
+  <div id="ui-overlay" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-5 pointer-events-none opacity-0 transition-opacity duration-500">
+    <!-- Top Row: Compact Telemetry Pill + Brand + Comfort/Camera Controls -->
+    <header class="flex items-start justify-between gap-3 flex-wrap">
+      <div class="spatial-card px-4 py-3 pointer-events-auto flex items-center gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="status-dot" class="status-dot"></span>
+            <span class="text-sm font-bold tracking-wider text-white">NEUROGRID</span>
+            <span class="font-mono-tech text-[11px] text-cyan-300/90">v2.0</span>
+          </div>
+          <div class="flex items-center gap-3 mt-1 font-mono-tech text-[11px] text-slate-300">
+            <span>LOCK: <strong id="tracking-status" class="text-rose-400">SCANNING</strong></span>
+            <span class="opacity-40">|</span>
+            <span>CAM: <strong id="cam-mode-label" class="text-cyan-300">FRONT</strong></span>
+            <span class="opacity-40 hidden sm:inline">|</span>
+            <span class="hidden sm:inline">FPS: <strong id="fps-label" class="text-slate-100">--</strong></span>
+          </div>
         </div>
-        
-        <!-- Bottom UI Container -->
-        <div id="bottom-ui-container" class="fixed bottom-0 left-0 w-full p-4 bg-gray-900/70 backdrop-blur-sm pointer-events-auto opacity-0 translate-y-4 transition-all ease-in-out duration-500">
-            <!-- Action Buttons -->
-            <div class="flex justify-between items-center mb-2">
-                <!-- Trigger Exploit Button -->
-                <div id="trigger-exploit-btn" class="hud-element p-2 text-left cursor-pointer w-1/3">
-                    <p class="hud-text font-bold pulsating-exploit">TRIGGER EXPLOIT</p>
-                </div>
-                <!-- Skip Trace Button -->
-                <div id="skip-trace-btn" class="hud-element p-2 text-right cursor-pointer w-1/3">
-                    <p class="hud-text font-bold pulsating-skiptrace">SKIP TRACE</p>
-                </div>
-            </div>
-            <!-- Target Analysis Box -->
-            <div class="p-1 hud-element min-w-0">
-                <div class="corner-bracket top-left"></div><div class="corner-bracket top-right"></div>
-                <div class="corner-bracket bottom-left"></div><div class="corner-bracket bottom-right"></div>
-                <h3 class="hud-text text-xs font-bold blinking-text truncate">TARGET ANALYSIS</h3>
-                <p class="text-[9px] mt-1 hud-text truncate"><b class="font-bold">VOCATION:</b> <span id="vocation-text"></span></p>
-                <p class="text-[9px] hud-text truncate"><b class="font-bold">ASSET_INDEX:</b> <span id="asset-text"></span></p>
-                <p class="text-[9px] hud-text truncate"><b class="font-bold">DATA_BIAS:</b> <span id="bias-text"></span></p>
-                <p class="text-[9px] hud-text truncate"><b class="font-bold">VICE_PROFILE:</b> <span id="vice-text"></span></p>
-            </div>
+      </div>
+
+      <!-- Top-Right Orbiter Utility Bar (Camera Flip, Freeze, Optical AR, Calm Motion, Audio) -->
+      <nav class="spatial-card p-1.5 flex items-center gap-1.5 flex-wrap pointer-events-auto" aria-label="Scanner Controls">
+        <button id="flip-cam-btn" type="button" class="pill-btn" title="Switch Front / Rear Camera (C)">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span class="hidden sm:inline">Flip</span>
+        </button>
+        <button id="freeze-btn" type="button" class="pill-btn" aria-pressed="false" title="Freeze / Lock current profile readout (F)">Lock</button>
+        <button id="optical-btn" type="button" class="pill-btn" aria-pressed="false" title="High-contrast luminous theme for XREAL Aura optical lenses (O)">Aura AR</button>
+        <button id="motion-btn" type="button" class="pill-btn" aria-pressed="false" title="Reduce motion & scan animations (M)">Calm</button>
+        <button id="audio-btn" type="button" class="pill-btn" aria-pressed="true" title="Toggle soft spatial audio cues (V)">Audio</button>
+      </nav>
+    </header>
+
+    <!-- Bottom Row: Modern Target Analysis Card + Real Interactive Actions -->
+    <section id="bottom-ui-container" class="w-full max-w-2xl mx-auto pointer-events-auto translate-y-3 opacity-0 transition-all duration-500" aria-label="Target Profile Analysis">
+      <div class="spatial-card p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-3 flex-wrap mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-400/40 font-mono-tech text-[11px] font-semibold tracking-wider text-cyan-300 uppercase">
+              Target Dossier
+            </span>
+            <span id="subject-id" class="font-mono-tech text-xs text-slate-300">ID // STANDBY</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="trigger-exploit-btn" type="button" class="pill-btn btn-exploit" title="Run simulated profile breach pulse (E)">
+              Trigger Exploit
+            </button>
+            <button id="skip-trace-btn" type="button" class="pill-btn btn-trace" title="Rescan and pull next target profile (Space)">
+              Skip Trace
+            </button>
+          </div>
         </div>
-    </div>
 
-    <script>
-        const video = document.getElementById('video');
-        const canvas = document.getElementById('canvas');
-        const loadingOverlay = document.getElementById('loading-overlay');
-        const loadingText = document.getElementById('loading-text');
-        const uiOverlay = document.getElementById('ui-overlay');
-        const trackingStatus = document.getElementById('tracking-status');
-        const rightGlyphBar = document.getElementById('right-glyph-bar');
-        const bottomUiContainer = document.getElementById('bottom-ui-container');
-        const triggerExploitBtn = document.getElementById('trigger-exploit-btn');
-        const skipTraceBtn = document.getElementById('skip-trace-btn');
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm" role="status" aria-live="polite">
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3.5 py-2.5">
+            <div class="font-mono-tech text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Vocation</div>
+            <div id="vocation-text" class="font-semibold text-white truncate">AWAITING TARGET</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3.5 py-2.5">
+            <div class="font-mono-tech text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Asset Index</div>
+            <div id="asset-text" class="font-semibold text-white truncate">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3.5 py-2.5">
+            <div class="font-mono-tech text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Data Bias</div>
+            <div id="bias-text" class="font-semibold text-slate-100 truncate">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3.5 py-2.5">
+            <div class="font-mono-tech text-[10px] tracking-widest text-rose-300/90 uppercase mb-0.5">Vice Profile</div>
+            <div id="vice-text" class="font-semibold text-rose-200 truncate">--</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
 
-        let latestDetections = [];
-        let lastTrackingState = 'INACTIVE';
+  <script>
+    const stage = document.getElementById('stage');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const entryGate = document.getElementById('entry-gate');
+    const gateStatus = document.getElementById('gate-status');
+    const uiOverlay = document.getElementById('ui-overlay');
+    const bottomUiContainer = document.getElementById('bottom-ui-container');
+    const statusDot = document.getElementById('status-dot');
+    const trackingStatus = document.getElementById('tracking-status');
+    const camModeLabel = document.getElementById('cam-mode-label');
+    const fpsLabel = document.getElementById('fps-label');
+    const subjectIdEl = document.getElementById('subject-id');
+    const toastSlot = document.getElementById('toast-slot');
 
-        const vocationsList = "Freelance Developer, Drone Operator, Data Broker, Synthwave DJ, Biohacker, Memory Surgeon, Cloud Forensics Analyst, Neural Interface Specialist, Street Medic, Urban Cartographer, Deepweb Courier, AR Technician, Reality Architect, Cybernetic Prosthetist, Black Market Coder, AI Whisperer, Mesh Network Installer, Social Credit Auditor, Sleep Cycle Optimizer, InfoSec Consultant, Digital Janitor, Crypto Miner, Reputation Engineer, Emotion Analyst, Surveillance Coordinator, Life Streamer, Algorithmic Influencer, Virtual Real Estate Agent, Mood Curator, Psychographic Profiler, Hacktivist, Quantum Systems Repair, Firmware Blacksmith, Neural Ad Coder, Food Ration Controller, Drone Traffic Moderator, Urban Horticulturist, Synthetic Pet Groomer, Nano-Medicine Technician, Adblock Negotiator, Firewall Technician, Viral Content Auditor, Grey Market Vendor, Emotion Synth Composer, Industrial Cleaner, Corporate Spy, Simulated Combat Coach, Autonomous Fleet Dispatcher, Cybernetic Tattooist, Holographic Ad Installer, Digital Doula, Encryption Specialist, Gene Therapy Advisor, Auto-Court Mediator, System Breach Containment, Nocturnal Courier, Identity Fabricator, Bio-Printer Operator, Personal Firewall Admin, Crypto Compliance Officer, Quantum Ethicist, Ghostwriter Bot Tuner, Emotional Labor Rep, Neural UX Designer, Brainwave Archivist, Disinformation Strategist, Drone Racing Promoter, Deepfake Moderator, Virtual Companion Developer, Bio-Feedback Therapist, XR Set Designer, Cyber Choir Director, Executive Data Assistant, Glitch Repair Engineer, Corporate Courier, Cybernetics Installer, Technoforest Guide, Dream Sequence Consultant, Predictive Analytics Researcher, Remote Reality Host, Cognitive Load Manager, Digital Soul Broker, Peer-to-Peer Courier, Neurotrend Analyst, Surveillance Drone Mechanic, Discreet Extraction Specialist, Sensory Architect, Quantum Logistics Driver, Filter Technician, Attention Economy Analyst, Espionage Debriefer, Companion AI Programmer, Hardware Salvager, Datastream Manager, Locational Deception Consultant, Social Echo Analyst, Reality Break Facilitator, Crypto Bailiff, Nanodust Handler, Underground Med-Tech, Memory Market Analyst, Holonet Repair Agent, Counter-AI Trainer, Emotion Regulation Consultant, Supply Chain Cipherer, Mesh Whisperer, Deep Sea Data Diver, Emotional Drain Monitor, Virtual Idol Manager, Proxy Tester, Subnet Walker, Cognitive Freelance Contractor, Spoofing Consultant, Shadow Account Manager, Neural Load Tester, Technowaste Reclaimer, AR Graffiti Curator, UX Disruption Specialist, Loyalty Score Auditor, App Deathmatch Commentator, Network Silence Coordinator, Biometric Replicator, Counterfeit Detection Analyst, Grid Edge Maintainer, Illegal Clone Support, Quantum Code Synthesist, Urban Flood Monitor, Sleep Regime Technician, AI Karma Tracker, Dust City Courier, Noise Pollution Mapper, Societal Behavior Forecaster, Panic Response Strategist, Hidden Server Host, Desensitization Expert, Industrial Psychochemist, Surveillance Leak Fixer, Gamified Incentive Designer, Metaverse Cartographer, Corporate Loyalty Trainer, Neural Stim Therapist, Freelance Synth-Pop Producer, Data Death Cleanup Crew, Mind Wipe Operator, Encrypted Storage Handler, Identity Recovery Liaison, Sensory Input Tuner, Anti-Viral Bot Tamer, Sentience Debate Moderator, Fear Index Analyst, Hyperloop Station Guard, Light Pollution Auditor, Tactical Network Mapper, Augmented Urban Planner, Predictive Policing Coder, Sleep Disruption Specialist, Digital Will Executor, Augmented Pet Trainer, Emotional Forecast Broadcaster, Sleep Ad Targeter, Smog Net Maintainer, Empathy Score Analyst, Media Delay Engineer, Personal Algorithm Coach, Nanotech Mascot Handler, Temporal Data Analyst, Surveillance Infrastructure Planner, Neural Addiction Therapist, Thoughtloop Debugger, Augment Rights Advisor, Consciousness Transfer Consultant, AI Ethics Enforcement, Drone Conflict Negotiator, Corporate Crisis Designer, Stress Decay Analyst, Subliminal Content Reviewer, Proxy Vote Distributor, Offline Asset Locator, Shadow Labor Unionist, Voiceprint Scrubber, Algorithmic Pacing Designer, Heat Signature Analyst, Code Tattoo Artist, Black Budget Operator, Memory Firewall Installer, Instant Justice Agent, Scent Simulation Technician, Entropy Stabilizer, Code Entanglement Specialist, Gray Zone Trade Broker, Virtual Heist Planner, Self-Destruct Circuit Inspector, Signal Echo Mapper, Disruptive Presence Coach, Neural Leak Patch Technician, Stream Reroute Operator, Synthetic Food Designer, Spatial Integrity Monitor, Public Sentiment Tracker, Loyalty Chip Installer, Fake News Architect, Emotion Obfuscation Designer, Adaptive Persona Coder, Context Collapse Analyst, Urban Myth Curator, Ghost Comm Specialist, Trace Erasure Operative, Info Combat Trainer, Botnet Integrator, [ENCRYPTED]";
-        const dataBiasesList = "High Political / Low Retail, Entertainment-Heavy, Tech-Centric Query Loop, Low Interaction / High Consumption, Satirical Lean, Conspiracy-Adaptive, Spiritual Wellness Bias, Crypto-Finance Overload, Search Engine Monogamy, Visual Media Preference, Audio-Centric Browsing, Doomscrolling Addict, Shopping Avoidant, Algorithm Loyalist, Cross-Platform Lurker, Reaction Feed Engaged, Speculative Query Pattern, Scientific Inquiry Clustered, Productivity App Dependent, Relationship-Oriented Queries, Late-Night Activity Spike, Emotional Trigger Responsive, Self-Help Pattern Flagged, News Aggregator Devoted, Identity Exploration Phase, Fringe Forum Access Detected, Tab Overload Detected, High Bounce Rate, Predictable Scroll Path, Privacy-Centric Surfing, Meme Cycle Addict, Political Polarity: Left, Political Polarity: Right, Libertarian Lean Detected, Surveillance Paranoia Pattern, Mental Health Topic Cluster, Conspiracy Entanglement Risk, Echo Chamber Reinforcement, Religious Query Bias: Christian, Religious Query Bias: Esoteric, NSFW Escalation Pattern, AI Curiosity Spikes, Fashion Loop Engagement, Frequent TOS Violations, Minimal Content Creation, Aggressive Comment History, Censorship Sensitivity Pattern, Data Hoarder Tendencies, Mobile-First Query Behavior, Keyboard Minimalist, Content Obsession Index: High, Authority Resistance Behavior, Repetition Loop: Cooking, Fitness Obsession Detected, Parental Content Filters: Disabled, Neurodivergence Topic Cluster, Gender Identity Focus, Minimalist Lifestyle Pattern, Cybersecurity Focused Search, DIY Learning Pattern, Corporate Structure Curiosity, Fringe Economy Interest, Travel Inspiration Focus, Food Obsession: Street Style, Escapism Loop: Fantasy, Mental Health Algorithm Triggered, Social Engineering Curiosity, Privacy Tools Query History, Digital Nomad Queries, Content Creation Software Bias, Real-Time News Obsession, Social Media Detox Searches, NFT/Blockchain Trend Focus, Self-Quantification Behavior, Psychedelic Curiosity Cluster, Mindfulness & Meditation Priority, Military Industrial Complex Interest, Urban Farming Exploration, Survivalist Tendencies, Law Enforcement Protocol Interest, Cancel Culture Keywords, Cancel Culture Avoidance, Empathy-Driven Queries, Hype-Driven Consumption Pattern, Indie Art Discovery Trend, Counterculture Search Behavior, Academic Research Habits, Classified Files Curiosity, Deep Web Interest Spike, Time Management Strategy Bias, Foreign Policy Focus, Education System Scrutiny, Tech Ethics Pattern, Neural Link Curiosity, Hyperlink Traversal Habit, Bot Interaction Density: High, Job Market Tracking Loop, Geo-Political Anomaly Detection, Urban Planning Curiosity, Psychological Warfare Keywords, True Crime Saturation, Astrology & Occult Obsession, Energy Healing Research, High-Frequency Stock Tracking, Ghost Tech Enthusiasm, Gamification Query Bias, Freelance Economy Loop, Gig Culture Patterns, Transhumanism Interest Spikes, Biohacking Curiosity, Predictive Modeling Queries, Search Depth: 12+ Layers, Link Avoidant Behavior, Native App Preference, VR/AR Tech Curiosity, Censorship Tool Usage, Offline Query Buffering, Dark UX Interest Spike, Zero-Knowledge Proof Research, Ethics of Automation Pattern, Content Saturation Limit Exceeded, Passive Watch Behavior, Active Share Profile, Social Currency Chasing, Signal vs. Noise Confusion, Political Extremism Risk, Content Credibility Doubt, Sensationalism Bias, Wellness Consumer Loop, Economic Inequality Focus, Data Privacy Legal Focus, Targeted Ads Resistance, Community-Driven Content Consumption, Fan Theory Overengagement, Parody Misclassification Risk, Visual Misinformation Blindspot, Algorithm Obedience Detected, Click Path Redundancy, Context Switching Delay, Cognitive Bias Reinforcement, Multilingual Query Drift, Digital Burnout Risk, Predictability Score: High, Exploratory Behavior Suppressed, Authority Trust Score: Low, Public Policy Tracking, Global Crisis Monitoring, Academic Source Preference, Infotainment Loop Bias, Hyper-Relevant Feed Pattern, Recommendation Cycle Repetition, Keyword Density: Belief-Driven, Propaganda Identification Pattern, Content Skimming Flag, Tactical Resource Focus, Social Justice Alignment, Anarchist Thought Pattern, Eco-Activism Signal, Nationalist Symbol Detection, Humor-Driven Engagement, Chronically Online Profile, Gamified Economy Curiosity, Data-Driven Identity Formation, Self-Surveillance Acceptance, Marginalized Voice Amplification, Government Funding Queries, Mental Health App Overlap, Low Political Literacy, Subcultural Vocabulary Match, Brand Avoidance Pattern, User-Agent Spoofing Detected, Query Window Clustering, Hyperlink Chaining Behavior, Behaviorally Tracked Awareness, Linguistic Bias Detected, FOMO-Driven Search Activity, Lifestyle Simulation Interest, Shadow Banning Anxiety Pattern, High Keyword Retention, Low Keyword Clarity, Language Complexity: Elevated, Political Disassociation, Anti-Commercialism Pattern, Infinite Scroll Dependency, Influencer Tracking Pattern, Risk Aversion Tendency, In-Group Language Preference, Paranoia Query Clustering, Accelerated Search Behavior, Low Query Diversity, Unusual Device-Content Ratio, Sensory Content Seeking, Neuro-Aesthetic Preference, Cultural Artifact Curiosity, AI Alignment Research, Bias Correction History, Fringe Science Pattern, Government Black Budget Interest, Avatar-Based Identity Interest, Quantum Computing, Deep Web Curiosity, Immoral Deviancy";
-        const assetIndexesList = "Low Income / High Debt, Untraceable Funds, Digitally Unbanked, Modest Holdings / Stable, Luxury Asset Owner, Inherited Wealth, Negative Equity, High Credit Risk, Crypto-Forward Portfolio, Encrypted Wealth Node, Microtransaction Dependency, Physical Asset Hoarder, Disposable Income - Minimal, Synthetic Credit Score, No Formal Bank Ties, Debt-Repackaged Debtor, Freelance-Earned Capital, Off-Ledger Savings, High Volatility Holdings, Disposable Lifestyle Pattern, Reputation-Coin Funded, Barter Economy Participant, Subscription-Heavy Spending, Dark Wallet Verified, Government Subsidized, AI-Traded Assets, NFT-Backed Equity, Shadow Credit Operative, Deferred Wealth Collector, Asset-Light Model, Identity-Linked Holdings, Minimalist Financial Footprint, High-Liquidity Threshold, Smart Contract Dependent, Risk-Averse Investment Pattern, Legal Status: Frozen Funds, Gamified Asset Builder, Universal Income Tier, Gig Economy Loop, Generational Debt Carrier, Trustless Portfolio Builder, Peer-to-Peer Loan Holder, Multi-Currency Strategist, Non-Tangible Asset Collector, Financial Profile Obfuscated, Income Stream Fragmented, Smart Wallet Synced, Anonymous Escrow User, Community-Led Credit Model, Predictive Income Risk, Low ROI Lifestyle, Black Market Holdings, Stablecoin Majority Assets, Micro-Savings Protocol User, Decentralized Bank Member, Net Worth Below Urban Median, Financial Privilege: High, Asset Flow: Stagnant, Burn Rate: Aggressive, Hidden Holdings Detected, Secondary Market Investor, Credit Rating: Suppressed, High Transaction Frequency, Consumption-Based Budget, Ghost Fund Transfers, AI-Managed Wealth Profile, Digital Slush Account, Monetized Data Asset Holder, Investment Delay Pattern, Influence-Based Income, Alt-Economy Participant, Offshore Funds Suspicion, Borrow-to-Invest Cycle, Subscription Leakage Detected, Urban Real Estate Stakeholder, Deferred Payout Beneficiary, Non-Fiat Liquid Holdings, Data Monetization Dependent, Invisible Income Stream, Dark Pool Trade Participant, High-Trust Trading Ring, Below-Grid Asset Trail, Financial Shadow Tier, Tokenized Equity Owner, Lifestyle Surplus Pattern, Risk-Layered Debt Structure, Data-Rent Economy User, Passive Credit Builder, Algorithmic Pension System, Invisible Labor Contributor, Flash Trading Habit, Synthetic Asset Manager, Tax Avoidance Pattern, Transaction Velocity: High, Class-4 Expense Tier, Loyalty Points Reliant, Value-Drift Exposure, Compromised Wealth Profile, Corporate Subsidy Recipient, Emergency-Only Reserves, Influencer Endorsement-Based Earnings, Digital Economy Tethered";
-        
-        const vocations = vocationsList.split(',').map(item => item.trim());
-        const dataBiases = dataBiasesList.split(',').map(item => item.trim());
-        const assetIndexes = assetIndexesList.split(',').map(item => item.trim());
-        const viceProfiles = ["Synth-Alcoholism", "Black Market Implants", "Adrenaline Junkie", "Information Hoarder", "Sim-Sense Addiction", "Unregulated Stim Use", "Ritualistic Behavior", "Pathological Liar", "Kleptomania", "Corporate Espionage", "Fugue States"];
+    const startCameraBtn = document.getElementById('start-camera-btn');
+    const startDemoBtn = document.getElementById('start-demo-btn');
+    const flipCamBtn = document.getElementById('flip-cam-btn');
+    const freezeBtn = document.getElementById('freeze-btn');
+    const opticalBtn = document.getElementById('optical-btn');
+    const motionBtn = document.getElementById('motion-btn');
+    const audioBtn = document.getElementById('audio-btn');
+    const triggerExploitBtn = document.getElementById('trigger-exploit-btn');
+    const skipTraceBtn = document.getElementById('skip-trace-btn');
 
-        async function startVideo() {
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-                video.srcObject = stream;
-            } catch (err) {
-                console.error("Error accessing camera: ", err);
-                loadingText.innerText = 'ERROR: CAMERA ACCESS DENIED';
-            }
+    const vocationsList = "Freelance Developer, Drone Operator, Data Broker, Synthwave DJ, Biohacker, Memory Surgeon, Cloud Forensics Analyst, Neural Interface Specialist, Street Medic, Urban Cartographer, Deepweb Courier, AR Technician, Reality Architect, Cybernetic Prosthetist, Black Market Coder, AI Whisperer, Mesh Network Installer, Social Credit Auditor, Sleep Cycle Optimizer, InfoSec Consultant, Digital Janitor, Crypto Miner, Reputation Engineer, Emotion Analyst, Surveillance Coordinator, Life Streamer, Algorithmic Influencer, Virtual Real Estate Agent, Mood Curator, Psychographic Profiler, Hacktivist, Quantum Systems Repair, Firmware Blacksmith, Neural Ad Coder, Food Ration Controller, Drone Traffic Moderator, Urban Horticulturist, Synthetic Pet Groomer, Nano-Medicine Technician, Adblock Negotiator, Firewall Technician, Viral Content Auditor, Grey Market Vendor, Emotion Synth Composer, Industrial Cleaner, Corporate Spy, Simulated Combat Coach, Autonomous Fleet Dispatcher, Cybernetic Tattooist, Holographic Ad Installer, Digital Doula, Encryption Specialist, Gene Therapy Advisor, Auto-Court Mediator, System Breach Containment, Nocturnal Courier, Identity Fabricator, Bio-Printer Operator, Personal Firewall Admin, Crypto Compliance Officer, Quantum Ethicist, Ghostwriter Bot Tuner, Emotional Labor Rep, Neural UX Designer, Brainwave Archivist, Disinformation Strategist, Drone Racing Promoter, Deepfake Moderator, Virtual Companion Developer, Bio-Feedback Therapist, XR Set Designer, Cyber Choir Director, Executive Data Assistant, Glitch Repair Engineer, Corporate Courier, Cybernetics Installer, Technoforest Guide, Dream Sequence Consultant, Predictive Analytics Researcher, Remote Reality Host, Cognitive Load Manager, Digital Soul Broker, Peer-to-Peer Courier, Neurotrend Analyst, Surveillance Drone Mechanic, Discreet Extraction Specialist, Sensory Architect, Quantum Logistics Driver, Filter Technician, Attention Economy Analyst, Espionage Debriefer, Companion AI Programmer, Hardware Salvager, Datastream Manager, Locational Deception Consultant, Social Echo Analyst, Reality Break Facilitator, Crypto Bailiff, Nanodust Handler, Underground Med-Tech, Memory Market Analyst, Holonet Repair Agent, Counter-AI Trainer, Emotion Regulation Consultant, Supply Chain Cipherer, Mesh Whisperer, Deep Sea Data Diver, Emotional Drain Monitor, Virtual Idol Manager, Proxy Tester, Subnet Walker, Cognitive Freelance Contractor, Spoofing Consultant, Shadow Account Manager, Neural Load Tester, Technowaste Reclaimer, AR Graffiti Curator, UX Disruption Specialist, Loyalty Score Auditor, App Deathmatch Commentator, Network Silence Coordinator, Biometric Replicator, Counterfeit Detection Analyst, Grid Edge Maintainer, Illegal Clone Support, Quantum Code Synthesist, Urban Flood Monitor, Sleep Regime Technician, AI Karma Tracker, Dust City Courier, Noise Pollution Mapper, Societal Behavior Forecaster, Panic Response Strategist, Hidden Server Host, Desensitization Expert, Industrial Psychochemist, Surveillance Leak Fixer, Gamified Incentive Designer, Metaverse Cartographer, Corporate Loyalty Trainer, Neural Stim Therapist, Freelance Synth-Pop Producer, Data Death Cleanup Crew, Mind Wipe Operator, Encrypted Storage Handler, Identity Recovery Liaison, Sensory Input Tuner, Anti-Viral Bot Tamer, Sentience Debate Moderator, Fear Index Analyst, Hyperloop Station Guard, Light Pollution Auditor, Tactical Network Mapper, Augmented Urban Planner, Predictive Policing Coder, Sleep Disruption Specialist, Digital Will Executor, Augmented Pet Trainer, Emotional Forecast Broadcaster, Sleep Ad Targeter, Smog Net Maintainer, Empathy Score Analyst, Media Delay Engineer, Personal Algorithm Coach, Nanotech Mascot Handler, Temporal Data Analyst, Surveillance Infrastructure Planner, Neural Addiction Therapist, Thoughtloop Debugger, Augment Rights Advisor, Consciousness Transfer Consultant, AI Ethics Enforcement, Drone Conflict Negotiator, Corporate Crisis Designer, Stress Decay Analyst, Subliminal Content Reviewer, Proxy Vote Distributor, Offline Asset Locator, Shadow Labor Unionist, Voiceprint Scrubber, Algorithmic Pacing Designer, Heat Signature Analyst, Code Tattoo Artist, Black Budget Operator, Memory Firewall Installer, Instant Justice Agent, Scent Simulation Technician, Entropy Stabilizer, Code Entanglement Specialist, Gray Zone Trade Broker, Virtual Heist Planner, Self-Destruct Circuit Inspector, Signal Echo Mapper, Disruptive Presence Coach, Neural Leak Patch Technician, Stream Reroute Operator, Synthetic Food Designer, Spatial Integrity Monitor, Public Sentiment Tracker, Loyalty Chip Installer, Fake News Architect, Emotion Obfuscation Designer, Adaptive Persona Coder, Context Collapse Analyst, Urban Myth Curator, Ghost Comm Specialist, Trace Erasure Operative, Info Combat Trainer, Botnet Integrator, [ENCRYPTED]";
+    const dataBiasesList = "High Political / Low Retail, Entertainment-Heavy, Tech-Centric Query Loop, Low Interaction / High Consumption, Satirical Lean, Conspiracy-Adaptive, Spiritual Wellness Bias, Crypto-Finance Overload, Search Engine Monogamy, Visual Media Preference, Audio-Centric Browsing, Doomscrolling Addict, Shopping Avoidant, Algorithm Loyalist, Cross-Platform Lurker, Reaction Feed Engaged, Speculative Query Pattern, Scientific Inquiry Clustered, Productivity App Dependent, Relationship-Oriented Queries, Late-Night Activity Spike, Emotional Trigger Responsive, Self-Help Pattern Flagged, News Aggregator Devoted, Identity Exploration Phase, Fringe Forum Access Detected, Tab Overload Detected, High Bounce Rate, Predictable Scroll Path, Privacy-Centric Surfing, Meme Cycle Addict, Political Polarity: Left, Political Polarity: Right, Libertarian Lean Detected, Surveillance Paranoia Pattern, Mental Health Topic Cluster, Conspiracy Entanglement Risk, Echo Chamber Reinforcement, Religious Query Bias: Christian, Religious Query Bias: Esoteric, NSFW Escalation Pattern, AI Curiosity Spikes, Fashion Loop Engagement, Frequent TOS Violations, Minimal Content Creation, Aggressive Comment History, Censorship Sensitivity Pattern, Data Hoarder Tendencies, Mobile-First Query Behavior, Keyboard Minimalist, Content Obsession Index: High, Authority Resistance Behavior, Repetition Loop: Cooking, Fitness Obsession Detected, Parental Content Filters: Disabled, Neurodivergence Topic Cluster, Gender Identity Focus, Minimalist Lifestyle Pattern, Cybersecurity Focused Search, DIY Learning Pattern, Corporate Structure Curiosity, Fringe Economy Interest, Travel Inspiration Focus, Food Obsession: Street Style, Escapism Loop: Fantasy, Mental Health Algorithm Triggered, Social Engineering Curiosity, Privacy Tools Query History, Digital Nomad Queries, Content Creation Software Bias, Real-Time News Obsession, Social Media Detox Searches, NFT/Blockchain Trend Focus, Self-Quantification Behavior, Psychedelic Curiosity Cluster, Mindfulness & Meditation Priority, Military Industrial Complex Interest, Urban Farming Exploration, Survivalist Tendencies, Law Enforcement Protocol Interest, Cancel Culture Keywords, Cancel Culture Avoidance, Empathy-Driven Queries, Hype-Driven Consumption Pattern, Indie Art Discovery Trend, Counterculture Search Behavior, Academic Research Habits, Classified Files Curiosity, Deep Web Interest Spike, Time Management Strategy Bias, Foreign Policy Focus, Education System Scrutiny, Tech Ethics Pattern, Neural Link Curiosity, Hyperlink Traversal Habit, Bot Interaction Density: High, Job Market Tracking Loop, Geo-Political Anomaly Detection, Urban Planning Curiosity, Psychological Warfare Keywords, True Crime Saturation, Astrology & Occult Obsession, Energy Healing Research, High-Frequency Stock Tracking, Ghost Tech Enthusiasm, Gamification Query Bias, Freelance Economy Loop, Gig Culture Patterns, Transhumanism Interest Spikes, Biohacking Curiosity, Predictive Modeling Queries, Search Depth: 12+ Layers, Link Avoidant Behavior, Native App Preference, VR/AR Tech Curiosity, Censorship Tool Usage, Offline Query Buffering, Dark UX Interest Spike, Zero-Knowledge Proof Research, Ethics of Automation Pattern, Content Saturation Limit Exceeded, Passive Watch Behavior, Active Share Profile, Social Currency Chasing, Signal vs. Noise Confusion, Political Extremism Risk, Content Credibility Doubt, Sensationalism Bias, Wellness Consumer Loop, Economic Inequality Focus, Data Privacy Legal Focus, Targeted Ads Resistance, Community-Driven Content Consumption, Fan Theory Overengagement, Parody Misclassification Risk, Visual Misinformation Blindspot, Algorithm Obedience Detected, Click Path Redundancy, Context Switching Delay, Cognitive Bias Reinforcement, Multilingual Query Drift, Digital Burnout Risk, Predictability Score: High, Exploratory Behavior Suppressed, Authority Trust Score: Low, Public Policy Tracking, Global Crisis Monitoring, Academic Source Preference, Infotainment Loop Bias, Hyper-Relevant Feed Pattern, Recommendation Cycle Repetition, Keyword Density: Belief-Driven, Propaganda Identification Pattern, Content Skimming Flag, Tactical Resource Focus, Social Justice Alignment, Anarchist Thought Pattern, Eco-Activism Signal, Nationalist Symbol Detection, Humor-Driven Engagement, Chronically Online Profile, Gamified Economy Curiosity, Data-Driven Identity Formation, Self-Surveillance Acceptance, Marginalized Voice Amplification, Government Funding Queries, Mental Health App Overlap, Low Political Literacy, Subcultural Vocabulary Match, Brand Avoidance Pattern, User-Agent Spoofing Detected, Query Window Clustering, Hyperlink Chaining Behavior, Behaviorally Tracked Awareness, Linguistic Bias Detected, FOMO-Driven Search Activity, Lifestyle Simulation Interest, Shadow Banning Anxiety Pattern, High Keyword Retention, Low Keyword Clarity, Language Complexity: Elevated, Political Disassociation, Anti-Commercialism Pattern, Infinite Scroll Dependency, Influencer Tracking Pattern, Risk Aversion Tendency, In-Group Language Preference, Paranoia Query Clustering, Accelerated Search Behavior, Low Query Diversity, Unusual Device-Content Ratio, Sensory Content Seeking, Neuro-Aesthetic Preference, Cultural Artifact Curiosity, AI Alignment Research, Bias Correction History, Fringe Science Pattern, Government Black Budget Interest, Avatar-Based Identity Interest, Quantum Computing, Deep Web Curiosity, Immoral Deviancy";
+    const assetIndexesList = "Low Income / High Debt, Untraceable Funds, Digitally Unbanked, Modest Holdings / Stable, Luxury Asset Owner, Inherited Wealth, Negative Equity, High Credit Risk, Crypto-Forward Portfolio, Encrypted Wealth Node, Microtransaction Dependency, Physical Asset Hoarder, Disposable Income - Minimal, Synthetic Credit Score, No Formal Bank Ties, Debt-Repackaged Debtor, Freelance-Earned Capital, Off-Ledger Savings, High Volatility Holdings, Disposable Lifestyle Pattern, Reputation-Coin Funded, Barter Economy Participant, Subscription-Heavy Spending, Dark Wallet Verified, Government Subsidized, AI-Traded Assets, NFT-Backed Equity, Shadow Credit Operative, Deferred Wealth Collector, Asset-Light Model, Identity-Linked Holdings, Minimalist Financial Footprint, High-Liquidity Threshold, Smart Contract Dependent, Risk-Averse Investment Pattern, Legal Status: Frozen Funds, Gamified Asset Builder, Universal Income Tier, Gig Economy Loop, Generational Debt Carrier, Trustless Portfolio Builder, Peer-to-Peer Loan Holder, Multi-Currency Strategist, Non-Tangible Asset Collector, Financial Profile Obfuscated, Income Stream Fragmented, Smart Wallet Synced, Anonymous Escrow User, Community-Led Credit Model, Predictive Income Risk, Low ROI Lifestyle, Black Market Holdings, Stablecoin Majority Assets, Micro-Savings Protocol User, Decentralized Bank Member, Net Worth Below Urban Median, Financial Privilege: High, Asset Flow: Stagnant, Burn Rate: Aggressive, Hidden Holdings Detected, Secondary Market Investor, Credit Rating: Suppressed, High Transaction Frequency, Consumption-Based Budget, Ghost Fund Transfers, AI-Managed Wealth Profile, Digital Slush Account, Monetized Data Asset Holder, Investment Delay Pattern, Influence-Based Income, Alt-Economy Participant, Offshore Funds Suspicion, Borrow-to-Invest Cycle, Subscription Leakage Detected, Urban Real Estate Stakeholder, Deferred Payout Beneficiary, Non-Fiat Liquid Holdings, Data Monetization Dependent, Invisible Income Stream, Dark Pool Trade Participant, High-Trust Trading Ring, Below-Grid Asset Trail, Financial Shadow Tier, Tokenized Equity Owner, Lifestyle Surplus Pattern, Risk-Layered Debt Structure, Data-Rent Economy User, Passive Credit Builder, Algorithmic Pension System, Invisible Labor Contributor, Flash Trading Habit, Synthetic Asset Manager, Tax Avoidance Pattern, Transaction Velocity: High, Class-4 Expense Tier, Loyalty Points Reliant, Value-Drift Exposure, Compromised Wealth Profile, Corporate Subsidy Recipient, Emergency-Only Reserves, Influencer Endorsement-Based Earnings, Digital Economy Tethered";
+    const viceProfiles = ["Synth-Alcoholism", "Black Market Implants", "Adrenaline Junkie", "Information Hoarder", "Sim-Sense Addiction", "Unregulated Stim Use", "Ritualistic Behavior", "Pathological Liar", "Kleptomania", "Corporate Espionage", "Fugue States"];
+    const exploitTags = [
+      'SIGNAL SPOOFED // TRACE MASKED',
+      'BEACON REROUTED // +0.04ms DRIFT',
+      'CACHE FLUSHED // PUBLIC NODE',
+      'SUBNET ECHO // PROFILE OVERRIDE',
+      'OPTIC HANDSHAKE // DECRYPTED'
+    ];
+
+    const vocations = vocationsList.split(',').map(s => s.trim());
+    const dataBiases = dataBiasesList.split(',').map(s => s.trim());
+    const assetIndexes = assetIndexesList.split(',').map(s => s.trim());
+
+    let currentStream = null;
+    let currentFacingMode = 'user';
+    let demoMode = false;
+    let isFrozen = false;
+    let calmMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let audioEnabled = true;
+    let modelsReady = false;
+    let latestDetections = [];
+    let smoothBox = null;
+    let lastTrackingState = 'INACTIVE';
+    let exploitUntil = 0;
+    let animTimers = new WeakMap();
+    let frameCount = 0;
+    let lastFpsTick = performance.now();
+
+    if (calmMotion) {
+      document.body.classList.add('calm-motion');
+      motionBtn.setAttribute('aria-pressed', 'true');
+    }
+
+    // Soft tactile Web Audio synth cues (gesture-unlocked, zero external audio assets)
+    const audio = {
+      ctx: null,
+      ensure() {
+        if (!this.ctx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) this.ctx = new Ctx();
         }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return this.ctx;
+      },
+      ping(f1, f2, dur = 0.14, gainPeak = 0.05) {
+        if (!audioEnabled) return;
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f1, now);
+        osc.frequency.exponentialRampToValueAtTime(f2, now + dur);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      },
+      lock() { this.ping(520, 780, 0.16, 0.05); },
+      click() { this.ping(440, 620, 0.09, 0.04); },
+      exploit() {
+        this.ping(320, 140, 0.22, 0.06);
+        setTimeout(() => this.ping(680, 960, 0.18, 0.045), 90);
+      }
+    };
 
-        async function loadModels() {
-            loadingText.innerText = 'Loading Neural Models...';
-            const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js/weights';
-            try {
-                await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-                loadingText.innerText = 'Models Loaded. Starting Camera...';
-                await startVideo();
-            } catch (error) {
-                console.error("Failed to load models:", error);
-                loadingText.innerText = 'ERROR: FAILED TO LOAD MODELS';
-            }
+    function showToast(msg, isAlert = false) {
+      toastSlot.textContent = '';
+      const el = document.createElement('div');
+      el.className = `breach-toast spatial-card px-4 py-2 font-mono-tech text-xs font-semibold tracking-wider ${isAlert ? 'text-rose-300 border-rose-400/70' : 'text-cyan-200 border-cyan-400/70'}`;
+      el.textContent = msg;
+      toastSlot.appendChild(el);
+    }
+
+    function animateText(element, finalText) {
+      if (animTimers.has(element)) clearInterval(animTimers.get(element));
+      if (calmMotion) {
+        element.textContent = finalText;
+        return;
+      }
+      let iteration = 0;
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#*$';
+      const id = setInterval(() => {
+        element.textContent = finalText
+          .split('')
+          .map((ch, i) => (i < iteration ? ch : chars[Math.floor(Math.random() * chars.length)]))
+          .join('');
+        if (iteration >= finalText.length) {
+          clearInterval(id);
+          element.textContent = finalText;
         }
+        iteration += 1.25;
+      }, 26);
+      animTimers.set(element, id);
+    }
 
-        function drawLoop() {
-            if (!video || video.paused || video.ended) {
-                requestAnimationFrame(drawLoop);
-                return;
-            }
+    function randomFrom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
 
-            const displaySize = { width: video.offsetWidth, height: video.offsetHeight };
-            if (canvas.width !== displaySize.width || canvas.height !== displaySize.height) {
-                faceapi.matchDimensions(canvas, displaySize);
-            }
-            
-            const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+    function clearTargetData() {
+      if (isFrozen) return;
+      const vocationEl = document.getElementById('vocation-text');
+      vocationEl.textContent = 'AWAITING TARGET';
+      vocationEl.classList.remove('text-rose-400');
+      document.getElementById('asset-text').textContent = '--';
+      document.getElementById('bias-text').textContent = '--';
+      document.getElementById('vice-text').textContent = '--';
+      subjectIdEl.textContent = 'ID // STANDBY';
+    }
 
-            const currentTrackingState = latestDetections.length > 0 ? 'ACTIVE' : 'INACTIVE';
+    function generateNewTargetData(force = false) {
+      if (isFrozen && !force) return;
+      const vocationEl = document.getElementById('vocation-text');
+      const assetEl = document.getElementById('asset-text');
+      const biasEl = document.getElementById('bias-text');
+      const viceEl = document.getElementById('vice-text');
 
-            if (currentTrackingState === 'ACTIVE') {
-                if(trackingStatus.innerText !== 'ACTIVE') {
-                    trackingStatus.innerText = 'ACTIVE';
-                    trackingStatus.classList.remove('text-red-500');
-                    trackingStatus.classList.add('text-teal-400');
-                }
-                
-                const resizedDetections = faceapi.resizeResults(latestDetections, displaySize);
-                const currentTime = Date.now();
-                const pulse = (Math.sin(currentTime / 300) + 1) / 2; 
+      const hexId = Math.floor(0x100000 + Math.random() * 0x8fffff).toString(16).toUpperCase();
+      subjectIdEl.textContent = `ID // NG-${hexId}`;
 
-                resizedDetections.forEach(detection => {
-                    const box = detection.box; 
-                    
-                    ctx.save();
-                    ctx.globalAlpha = 0.7 + pulse * 0.3;
-                    ctx.strokeStyle = '#00e5e5';
-                    ctx.lineWidth = 1.5 + pulse * 1.5;
-                    ctx.setLineDash([5, 5]);
-                    ctx.shadowBlur = 15 + pulse * 10;
-                    ctx.shadowColor = '#00e5e5';
-                    ctx.strokeRect(box.x, box.y, box.width, box.height);
-                    ctx.restore();
+      vocationEl.classList.remove('text-rose-400');
+      const selectedVocation = randomFrom(vocations);
+      if (selectedVocation === '[ENCRYPTED]' || selectedVocation === '[CLASSIFIED]') {
+        animateText(vocationEl, selectedVocation);
+        vocationEl.classList.add('text-rose-400');
+      } else {
+        animateText(vocationEl, selectedVocation);
+      }
+      animateText(assetEl, randomFrom(assetIndexes));
+      animateText(biasEl, randomFrom(dataBiases));
+      animateText(viceEl, randomFrom(viceProfiles));
+    }
 
-                    const angle = (Math.floor(currentTime / 1000) % 8) * (Math.PI / 4);
-                    const centerX = box.x + box.width / 2;
-                    const centerY = box.y + box.height / 2;
-                    
-                    ctx.save();
-                    ctx.globalAlpha = 0.6;
-                    ctx.strokeStyle = '#ff0000';
-                    ctx.lineWidth = 2;
-                    ctx.shadowBlur = 15;
-                    ctx.shadowColor = '#ff0000';
-                    ctx.setLineDash([3, 3]);
-                    ctx.translate(centerX, centerY);
-                    ctx.rotate(angle);
-                    ctx.translate(-centerX, -centerY);
-                    ctx.strokeRect(box.x - 5, box.y - 5, box.width + 10, box.height + 10);
-                    ctx.restore();
-                });
-            } else {
-                 if(trackingStatus.innerText !== 'INACTIVE') {
-                    trackingStatus.innerText = 'INACTIVE';
-                    trackingStatus.classList.remove('text-teal-400');
-                    trackingStatus.classList.add('text-red-500');
-                 }
-            }
-            
-            if (currentTrackingState === 'INACTIVE' && lastTrackingState === 'ACTIVE') {
-                clearTargetData();
-            } else if (currentTrackingState === 'ACTIVE' && lastTrackingState === 'INACTIVE') {
-                generateNewTargetData();
-            }
-            lastTrackingState = currentTrackingState;
+    async function loadFaceModels() {
+      if (modelsReady) return true;
+      gateStatus.textContent = 'Loading neural face detector...';
+      const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js/weights';
+      await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+      modelsReady = true;
+      return true;
+    }
 
-            requestAnimationFrame(drawLoop);
+    async function openCamera(facingMode) {
+      if (currentStream) {
+        currentStream.getTracks().forEach(t => t.stop());
+        currentStream = null;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      currentStream = stream;
+      currentFacingMode = facingMode;
+      video.srcObject = stream;
+      await video.play();
+
+      // Fix rear-camera mirroring bug: only mirror front ('user') selfie camera
+      if (facingMode === 'environment') {
+        stage.classList.remove('mirrored');
+        camModeLabel.textContent = 'REAR';
+      } else {
+        stage.classList.add('mirrored');
+        camModeLabel.textContent = 'FRONT';
+      }
+    }
+
+    function revealHud() {
+      entryGate.style.opacity = '0';
+      setTimeout(() => { entryGate.style.display = 'none'; }, 480);
+      uiOverlay.style.opacity = '1';
+      setTimeout(() => {
+        bottomUiContainer.classList.remove('opacity-0', 'translate-y-3');
+      }, 150);
+    }
+
+    async function runDetection() {
+      if (demoMode || !modelsReady || video.readyState < 3) return;
+      try {
+        latestDetections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 }));
+      } catch {}
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    function drawModernReticle(ctx, box, score, now) {
+      const isExploit = now < exploitUntil;
+      const accent = isExploit ? '#f43f5e' : (document.body.classList.contains('optical-ar') ? '#38f8ff' : '#22d3ee');
+      const pad = 12;
+      const x = box.x - pad;
+      const y = box.y - pad;
+      const w = box.width + pad * 2;
+      const h = box.height + pad * 2;
+      const corner = Math.max(18, Math.min(34, w * 0.16));
+
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 14;
+      ctx.lineCap = 'round';
+
+      // Clean precision corner brackets
+      ctx.beginPath();
+      // Top-left
+      ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
+      // Top-right
+      ctx.moveTo(x + w - corner, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + corner);
+      // Bottom-right
+      ctx.moveTo(x + w, y + h - corner); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - corner, y + h);
+      // Bottom-left
+      ctx.moveTo(x + corner, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - corner);
+      ctx.stroke();
+
+      // Subtle inner hairline frame
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = isExploit ? 'rgba(244,63,94,0.35)' : 'rgba(34,211,238,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+
+      // Gentle vertical scan beam (disabled in Calm Motion)
+      if (!calmMotion) {
+        const scanPct = (Math.sin(now * 0.0028) + 1) * 0.5;
+        const scanY = y + 8 + scanPct * (h - 16);
+        const grad = ctx.createLinearGradient(x, scanY, x + w, scanY);
+        grad.addColorStop(0, 'transparent');
+        grad.addColorStop(0.5, isExploit ? 'rgba(244,63,94,0.85)' : 'rgba(34,211,238,0.7)');
+        grad.addColorStop(1, 'transparent');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + 8, scanY);
+        ctx.lineTo(x + w - 8, scanY);
+        ctx.stroke();
+      }
+
+      // Un-mirror badge text when stage is mirrored so numbers stay right-reading
+      const label = isExploit ? 'BREACH ACTIVE' : `LOCK ${Math.round((score || 0.96) * 100)}%`;
+      ctx.save();
+      const isMirrored = stage.classList.contains('mirrored');
+      if (isMirrored) {
+        ctx.translate(x + w, y - 10);
+        ctx.scale(-1, 1);
+      } else {
+        ctx.translate(x, y - 10);
+      }
+      ctx.font = '600 12px "JetBrains Mono", monospace';
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.82)';
+      ctx.fillRect(0, -18, tw + 14, 22);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0, -18, tw + 14, 22);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(label, 7, -3);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawLoop() {
+      const now = performance.now();
+      frameCount++;
+      if (now - lastFpsTick >= 1000) {
+        fpsLabel.textContent = String(frameCount);
+        frameCount = 0;
+        lastFpsTick = now;
+      }
+
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      let activeBox = null;
+      let score = 0.96;
+
+      if (demoMode) {
+        // Simulated gentle floating face target in desktop preview mode
+        const bw = Math.min(260, w * 0.28);
+        const bh = bw * 1.15;
+        const driftX = calmMotion ? 0 : Math.sin(now * 0.0012) * 26;
+        const driftY = calmMotion ? 0 : Math.cos(now * 0.0009) * 14;
+        activeBox = { x: (w - bw) / 2 + driftX, y: (h - bh) / 2 - 36 + driftY, width: bw, height: bh };
+      } else if (latestDetections.length > 0 && video.videoWidth > 0) {
+        // Map video coordinates accurately onto object-fit: cover viewport
+        const scale = Math.max(w / video.videoWidth, h / video.videoHeight);
+        const renderW = video.videoWidth * scale;
+        const renderH = video.videoHeight * scale;
+        const offsetX = (w - renderW) / 2;
+        const offsetY = (h - renderH) / 2;
+        const det = latestDetections[0];
+        const b = det.box;
+        score = det.score;
+        activeBox = {
+          x: b.x * scale + offsetX,
+          y: b.y * scale + offsetY,
+          width: b.width * scale,
+          height: b.height * scale
+        };
+      }
+
+      const state = activeBox ? 'ACTIVE' : 'INACTIVE';
+      if (state === 'ACTIVE') {
+        if (trackingStatus.textContent !== 'LOCKED') {
+          trackingStatus.textContent = 'LOCKED';
+          trackingStatus.className = 'text-emerald-400';
+          statusDot.classList.add('active');
         }
-
-        async function runDetection() {
-            if (video.readyState >= 3) {
-                latestDetections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions());
-            }
+        if (!smoothBox || calmMotion) {
+          smoothBox = { ...activeBox };
+        } else {
+          smoothBox.x = lerp(smoothBox.x, activeBox.x, 0.25);
+          smoothBox.y = lerp(smoothBox.y, activeBox.y, 0.25);
+          smoothBox.width = lerp(smoothBox.width, activeBox.width, 0.25);
+          smoothBox.height = lerp(smoothBox.height, activeBox.height, 0.25);
         }
-        
-        function clearTargetData() {
-            const vocationEl = document.getElementById('vocation-text');
-            vocationEl.innerText = 'N/A';
-            document.getElementById('asset-text').innerText = 'N/A';
-            document.getElementById('bias-text').innerText = 'N/A';
-            document.getElementById('vice-text').innerText = 'N/A';
-            vocationEl.classList.remove('text-red-500');
+        drawModernReticle(ctx, smoothBox, score, now);
+      } else {
+        smoothBox = null;
+        if (trackingStatus.textContent !== 'SCANNING') {
+          trackingStatus.textContent = 'SCANNING';
+          trackingStatus.className = 'text-rose-400';
+          statusDot.classList.remove('active');
         }
+      }
 
-        function generateNewTargetData() {
-            const vocationEl = document.getElementById('vocation-text');
-            const assetEl = document.getElementById('asset-text');
-            const biasEl = document.getElementById('bias-text');
-            const viceEl = document.getElementById('vice-text');
+      if (state === 'INACTIVE' && lastTrackingState === 'ACTIVE') {
+        clearTargetData();
+      } else if (state === 'ACTIVE' && lastTrackingState === 'INACTIVE') {
+        audio.lock();
+        generateNewTargetData();
+      }
+      lastTrackingState = state;
 
-            vocationEl.classList.remove('text-red-500');
-            let selectedVocation = vocations[Math.floor(Math.random() * vocations.length)];
-            if (selectedVocation === '[ENCRYPTED]' || selectedVocation === '[CLASSIFIED]') {
-                animateText(vocationEl, selectedVocation);
-                vocationEl.classList.add('text-red-500');
-            } else {
-                animateText(vocationEl, selectedVocation.toUpperCase());
-            }
+      requestAnimationFrame(drawLoop);
+    }
 
-            animateText(assetEl, assetIndexes[Math.floor(Math.random() * assetIndexes.length)].toUpperCase());
-            animateText(biasEl, dataBiases[Math.floor(Math.random() * dataBiases.length)].toUpperCase());
-            animateText(viceEl, viceProfiles[Math.floor(Math.random() * viceProfiles.length)].toUpperCase());
-        }
+    // Entry Portal Actions (Gesture-Gated Camera Permission)
+    startCameraBtn.addEventListener('click', async () => {
+      audio.click();
+      startCameraBtn.disabled = true;
+      try {
+        await loadFaceModels();
+        gateStatus.textContent = 'Requesting local camera access...';
+        await openCamera('user');
+        demoMode = false;
+        revealHud();
+        clearTargetData();
+        setInterval(runDetection, 180);
+        requestAnimationFrame(drawLoop);
+      } catch (err) {
+        console.warn('Camera initialization failed:', err);
+        gateStatus.textContent = 'Camera unavailable or denied — you can still use Desktop Preview below.';
+        startCameraBtn.disabled = false;
+      }
+    });
 
-        function createRipple(event) {
-            const button = event.currentTarget;
-            const ripple = document.createElement("div");
-            const rect = button.getBoundingClientRect();
-            
-            const clientX = event.touches ? event.touches[0].clientX : event.clientX;
-            const clientY = event.touches ? event.touches[0].clientY : event.clientY;
+    startDemoBtn.addEventListener('click', () => {
+      audio.click();
+      demoMode = true;
+      stage.classList.remove('mirrored');
+      camModeLabel.textContent = 'SIM';
+      flipCamBtn.disabled = true;
+      flipCamBtn.style.opacity = '0.45';
+      revealHud();
+      requestAnimationFrame(drawLoop);
+    });
 
-            ripple.className = "ripple";
-            document.body.appendChild(ripple);
-            
-            ripple.style.left = `${clientX || rect.left + rect.width / 2}px`;
-            ripple.style.top = `${clientY || rect.top + rect.height / 2}px`;
-            ripple.style.width = ripple.style.height = `${Math.max(rect.width, rect.height)}px`;
+    // Interactive HUD Controls
+    flipCamBtn.addEventListener('click', async () => {
+      if (demoMode) return;
+      audio.click();
+      const next = currentFacingMode === 'user' ? 'environment' : 'user';
+      try {
+        await openCamera(next);
+        showToast(`CAMERA SWITCHED // ${next === 'environment' ? 'REAR (UNMIRRORED)' : 'FRONT'}`);
+      } catch {
+        showToast('SECONDARY CAMERA NOT AVAILABLE', true);
+      }
+    });
 
-            ripple.onanimationend = () => {
-                ripple.remove();
-            };
-        }
+    freezeBtn.addEventListener('click', () => {
+      audio.click();
+      isFrozen = !isFrozen;
+      freezeBtn.setAttribute('aria-pressed', String(isFrozen));
+      freezeBtn.textContent = isFrozen ? 'Locked' : 'Lock';
+      showToast(isFrozen ? 'TARGET DOSSIER LOCKED' : 'LIVE SCAN RESUMED');
+    });
 
-        function setupGlyphs() {
-            const glyphPaths = [
-                "M4 16 C4 22 10 28 16 28 22 28 28 22 28 16 28 10 22 4 16 4 L16 16 Z",
-                "M4 4 L28 28 M28 4 L4 28 M16 4 L16 28"
-            ];
+    opticalBtn.addEventListener('click', () => {
+      audio.click();
+      const on = document.body.classList.toggle('optical-ar');
+      opticalBtn.setAttribute('aria-pressed', String(on));
+      showToast(on ? 'XREAL AURA OPTICAL AR MODE ON' : 'STANDARD FROSTED HUD');
+    });
 
-            glyphPaths.forEach(pathData => {
-                const container = document.createElement('div');
-                container.className = 'glyph-container hud-element';
-                const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-                svg.setAttribute('class', 'w-6 h-6 hud-text');
-                svg.setAttribute('viewBox', '0 0 32 32');
-                svg.setAttribute('fill', 'none');
-                svg.setAttribute('stroke', 'currentColor');
-                svg.setAttribute('stroke-width', '2');
-                svg.setAttribute('stroke-linecap', 'round');
-                svg.setAttribute('stroke-linejoin', 'round');
-                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                path.setAttribute('d', pathData);
-                svg.appendChild(path);
-                container.appendChild(svg);
-                rightGlyphBar.appendChild(container);
+    motionBtn.addEventListener('click', () => {
+      audio.click();
+      calmMotion = !calmMotion;
+      document.body.classList.toggle('calm-motion', calmMotion);
+      motionBtn.setAttribute('aria-pressed', String(calmMotion));
+    });
 
-                const press = (e) => {
-                    container.classList.add('pressed');
-                    createRipple(e);
-                };
-                const release = () => container.classList.remove('pressed');
+    audioBtn.addEventListener('click', () => {
+      audioEnabled = !audioEnabled;
+      audioBtn.setAttribute('aria-pressed', String(audioEnabled));
+      if (audioEnabled) audio.click();
+    });
 
-                container.addEventListener('mousedown', press);
-                container.addEventListener('mouseup', release);
-                container.addEventListener('mouseleave', release);
-                container.addEventListener('touchstart', (e) => { e.preventDefault(); press(e); }, { passive: false });
-                container.addEventListener('touchend', (e) => { e.preventDefault(); release(e); });
-            });
-        }
+    triggerExploitBtn.addEventListener('click', () => {
+      audio.exploit();
+      exploitUntil = performance.now() + 2600;
+      showToast(randomFrom(exploitTags), true);
+    });
 
-        function animateText(element, final_text) {
-            let iteration = 0;
-            const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789*#$@!%&";
-            const interval = setInterval(() => {
-                element.innerText = final_text
-                    .split("")
-                    .map((letter, index) => {
-                        if(index < iteration) {
-                            return final_text[index];
-                        }
-                        return chars[Math.floor(Math.random() * chars.length)];
-                    })
-                    .join("");
-                
-                if(iteration >= final_text.length){
-                    clearInterval(interval);
-                }
-                
-                iteration += 1 / 2;
-            }, 40);
-        }
+    skipTraceBtn.addEventListener('click', () => {
+      audio.lock();
+      generateNewTargetData(true);
+      showToast('SKIP TRACE COMPLETE // NEW DOSSIER LOADED');
+    });
 
-        video.addEventListener('play', () => {
-            loadingOverlay.style.opacity = '0';
-            uiOverlay.style.opacity = '1';
-            setTimeout(() => loadingOverlay.style.display = 'none', 500);
-
-            setTimeout(() => {
-                bottomUiContainer.classList.remove('opacity-0', 'translate-y-4');
-                clearTargetData();
-            }, 200);
-
-            setInterval(runDetection, 200);
-            requestAnimationFrame(drawLoop);
-        });
-
-        triggerExploitBtn.addEventListener('mousedown', (e) => createRipple(e));
-        triggerExploitBtn.addEventListener('touchstart', (e) => { e.preventDefault(); createRipple(e); }, { passive: false });
-
-        skipTraceBtn.addEventListener('mousedown', (e) => createRipple(e));
-        skipTraceBtn.addEventListener('touchstart', (e) => { e.preventDefault(); createRipple(e); }, { passive: false });
-
-        setupGlyphs();
-        loadModels();
-    </script>
-
+    window.addEventListener('keydown', (e) => {
+      if (entryGate.style.display !== 'none') return;
+      const k = e.key.toLowerCase();
+      if (k === ' ') { e.preventDefault(); skipTraceBtn.click(); }
+      else if (k === 'e') triggerExploitBtn.click();
+      else if (k === 'f') freezeBtn.click();
+      else if (k === 'c') flipCamBtn.click();
+      else if (k === 'o') opticalBtn.click();
+      else if (k === 'm') motionBtn.click();
+      else if (k === 'v') audioBtn.click();
+    });
+  </script>
 </body>
 </html>
