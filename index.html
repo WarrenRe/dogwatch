@@ -153,6 +153,54 @@
       border-color: #67e8f9;
       box-shadow: 0 0 22px rgba(34, 211, 238, 0.42);
     }
+    .btn-lock {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(22, 163, 74, 0.44));
+      border-color: #39ff14;
+      color: #d9ffe0;
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
+    }
+    .btn-lock:hover,
+    .btn-lock:focus-visible {
+      background: rgba(34, 197, 94, 0.42);
+      border-color: #86efac;
+      box-shadow: 0 0 22px rgba(57, 255, 20, 0.6);
+    }
+    .btn-lock[aria-pressed="true"] {
+      background: linear-gradient(135deg, #ff1e42, #dc2626);
+      border-color: #ff8fa3;
+      color: #ffffff;
+      box-shadow: 0 0 22px rgba(255, 30, 66, 0.75);
+    }
+    .btn-lock[aria-pressed="true"]:hover,
+    .btn-lock[aria-pressed="true"]:focus-visible {
+      background: linear-gradient(135deg, #ff3355, #ef4444);
+      border-color: #fecdd3;
+      box-shadow: 0 0 26px rgba(255, 30, 66, 0.9);
+    }
+
+    /* Creative Mobile Compact Mode: keep 80%+ of phone screen open for AR camera */
+    @media (max-width: 639px) {
+      .pill-btn {
+        min-height: 34px;
+        padding: 5px 10px;
+        font-size: 11px;
+      }
+      #dossier-details {
+        display: none;
+      }
+      #bottom-ui-container.mobile-expanded #dossier-details {
+        display: grid;
+      }
+      #bottom-ui-container.mobile-expanded #mobile-ticker {
+        display: none;
+      }
+    }
+    @media (min-width: 640px) {
+      #mobile-ticker,
+      #mobile-expand-btn {
+        display: none !important;
+      }
+    }
 
     .status-dot {
       width: 8px;
@@ -228,74 +276,90 @@
   <div id="toast-slot" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none" aria-live="assertive"></div>
 
   <!-- Modern Spatial HUD Overlay -->
-  <div id="ui-overlay" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-5 pointer-events-none opacity-0 transition-opacity duration-500">
+  <div id="ui-overlay" class="fixed inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-5 pointer-events-none opacity-0 transition-opacity duration-500">
     <!-- Top Row: Compact Telemetry Pill + Brand + Comfort/Camera Controls -->
-    <header class="flex items-start justify-between gap-3 flex-wrap">
-      <div class="spatial-card px-4 py-3 pointer-events-auto flex items-center gap-4">
+    <header class="flex items-start justify-between gap-2 flex-wrap">
+      <div class="spatial-card px-3 py-2 sm:px-4 sm:py-3 pointer-events-auto flex items-center gap-3">
         <div>
           <div class="flex items-center gap-2">
             <span id="status-dot" class="status-dot"></span>
-            <span class="text-sm font-bold tracking-wider text-white">NEUROGRID</span>
-            <span class="font-mono-tech text-[11px] text-cyan-300/90">v2.0</span>
+            <span class="text-xs sm:text-sm font-bold tracking-wider text-white">NEUROGRID</span>
+            <span class="font-mono-tech text-[10px] sm:text-[11px] text-cyan-300/90">v2.0</span>
           </div>
-          <div class="flex items-center gap-3 mt-1 font-mono-tech text-[11px] text-slate-300">
-            <span>LOCK: <strong id="tracking-status" class="text-rose-400">SCANNING</strong></span>
+          <div class="flex items-center gap-2 sm:gap-3 mt-0.5 sm:mt-1 font-mono-tech text-[10px] sm:text-[11px] text-slate-300">
+            <span><strong id="tracking-status" class="text-rose-400">SCANNING</strong></span>
             <span class="opacity-40">|</span>
-            <span>CAM: <strong id="cam-mode-label" class="text-cyan-300">FRONT</strong></span>
+            <span><strong id="cam-mode-label" class="text-cyan-300">FRONT</strong></span>
             <span class="opacity-40 hidden sm:inline">|</span>
             <span class="hidden sm:inline">FPS: <strong id="fps-label" class="text-slate-100">--</strong></span>
           </div>
         </div>
       </div>
 
-      <!-- Top-Right Orbiter Utility Bar (Camera Flip, Freeze, Optical AR, Calm Motion, Audio) -->
-      <nav class="spatial-card p-1.5 flex items-center gap-1.5 flex-wrap pointer-events-auto" aria-label="Scanner Controls">
+      <!-- Top-Right Orbiter Utility Bar (Flip, Optical AR, Calm Motion, Audio) -->
+      <nav class="spatial-card p-1 sm:p-1.5 flex items-center gap-1 sm:gap-1.5 flex-wrap pointer-events-auto" aria-label="Scanner Controls">
         <button id="flip-cam-btn" type="button" class="pill-btn" title="Switch Front / Rear Camera (C)">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
           <span class="hidden sm:inline">Flip</span>
         </button>
-        <button id="freeze-btn" type="button" class="pill-btn" aria-pressed="false" title="Freeze / Lock current profile readout (F)">Lock</button>
-        <button id="optical-btn" type="button" class="pill-btn" aria-pressed="false" title="High-contrast luminous theme for XREAL Aura optical lenses (O)">Aura AR</button>
+        <button id="optical-btn" type="button" class="pill-btn" aria-pressed="false" title="High-contrast luminous theme for XREAL Aura optical lenses (O)">Aura</button>
         <button id="motion-btn" type="button" class="pill-btn" aria-pressed="false" title="Reduce motion & scan animations (M)">Calm</button>
         <button id="audio-btn" type="button" class="pill-btn" aria-pressed="true" title="Toggle soft spatial audio cues (V)">Audio</button>
       </nav>
     </header>
 
-    <!-- Bottom Row: Modern Target Analysis Card + Real Interactive Actions -->
+    <!-- Bottom Row: Compact Mobile Ticker / Roomy Desktop Target Dossier -->
     <section id="bottom-ui-container" class="w-full max-w-2xl mx-auto pointer-events-auto translate-y-3 opacity-0 transition-all duration-500" aria-label="Target Profile Analysis">
-      <div class="spatial-card p-4 sm:p-5">
-        <div class="flex items-center justify-between gap-3 flex-wrap mb-3">
-          <div class="flex items-center gap-2.5">
-            <span class="px-2.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-400/40 font-mono-tech text-[11px] font-semibold tracking-wider text-cyan-300 uppercase">
+      <div class="spatial-card p-3 sm:p-5">
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-2 sm:mb-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-400/40 font-mono-tech text-[11px] font-semibold tracking-wider text-cyan-300 uppercase">
               Target Dossier
             </span>
-            <span id="subject-id" class="font-mono-tech text-xs text-slate-300">ID // STANDBY</span>
+            <span id="subject-id" class="font-mono-tech text-[11px] sm:text-xs text-slate-300 truncate">ID // STANDBY</span>
+            <button id="mobile-expand-btn" type="button" class="pill-btn !min-h-[26px] !py-0.5 !px-2.5 !text-[10px] font-mono-tech text-cyan-200" aria-expanded="false" title="Expand full 4-field dossier">
+              + Details
+            </button>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 sm:gap-2">
             <button id="trigger-exploit-btn" type="button" class="pill-btn btn-exploit" title="Run simulated profile breach pulse (E)">
-              Trigger Exploit
+              <span class="sm:hidden">Exploit</span>
+              <span class="hidden sm:inline">Trigger Exploit</span>
             </button>
             <button id="skip-trace-btn" type="button" class="pill-btn btn-trace" title="Rescan and pull next target profile (Space)">
               Skip Trace
             </button>
+            <button id="freeze-btn" type="button" class="pill-btn btn-lock" aria-pressed="false" title="Lock / Freeze current target profile (F)">
+              Lock
+            </button>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm" role="status" aria-live="polite">
-          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3.5 py-2.5">
-            <div class="font-mono-tech text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Vocation</div>
+        <!-- Ultra-slim 1-row Mobile Ticker (collapsed default on phones: leaves 80%+ screen open) -->
+        <div id="mobile-ticker" class="flex items-center justify-between gap-2 rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 cursor-pointer" title="Tap to expand full dossier">
+          <div class="min-w-0">
+            <div id="mobile-vocation-text" class="text-xs font-semibold text-white truncate">AWAITING TARGET</div>
+            <div id="mobile-sub-text" class="font-mono-tech text-[10px] text-rose-300/90 truncate">Tap + Details for full intel</div>
+          </div>
+          <span class="font-mono-tech text-[10px] text-cyan-300 shrink-0">INTEL ▾</span>
+        </div>
+
+        <!-- Full 4-Field Dossier Grid (always visible on desktop; expands on tap on mobile) -->
+        <div id="dossier-details" class="grid grid-cols-2 gap-2 sm:gap-2.5 text-xs sm:text-sm" role="status" aria-live="polite">
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 sm:px-3.5 sm:py-2.5">
+            <div class="font-mono-tech text-[9px] sm:text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Vocation</div>
             <div id="vocation-text" class="font-semibold text-white truncate">AWAITING TARGET</div>
           </div>
-          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3.5 py-2.5">
-            <div class="font-mono-tech text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Asset Index</div>
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 sm:px-3.5 sm:py-2.5">
+            <div class="font-mono-tech text-[9px] sm:text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Asset Index</div>
             <div id="asset-text" class="font-semibold text-white truncate">--</div>
           </div>
-          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3.5 py-2.5">
-            <div class="font-mono-tech text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Data Bias</div>
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 sm:px-3.5 sm:py-2.5">
+            <div class="font-mono-tech text-[9px] sm:text-[10px] tracking-widest text-cyan-300/90 uppercase mb-0.5">Data Bias</div>
             <div id="bias-text" class="font-semibold text-slate-100 truncate">--</div>
           </div>
-          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3.5 py-2.5">
-            <div class="font-mono-tech text-[10px] tracking-widest text-rose-300/90 uppercase mb-0.5">Vice Profile</div>
+          <div class="rounded-xl bg-slate-900/55 border border-slate-700/50 px-3 py-2 sm:px-3.5 sm:py-2.5">
+            <div class="font-mono-tech text-[9px] sm:text-[10px] tracking-widest text-rose-300/90 uppercase mb-0.5">Vice Profile</div>
             <div id="vice-text" class="font-semibold text-rose-200 truncate">--</div>
           </div>
         </div>
@@ -327,6 +391,10 @@
     const audioBtn = document.getElementById('audio-btn');
     const triggerExploitBtn = document.getElementById('trigger-exploit-btn');
     const skipTraceBtn = document.getElementById('skip-trace-btn');
+    const mobileExpandBtn = document.getElementById('mobile-expand-btn');
+    const mobileTicker = document.getElementById('mobile-ticker');
+    const mobileVocationEl = document.getElementById('mobile-vocation-text');
+    const mobileSubEl = document.getElementById('mobile-sub-text');
 
     const vocationsList = "Freelance Developer, Drone Operator, Data Broker, Synthwave DJ, Biohacker, Memory Surgeon, Cloud Forensics Analyst, Neural Interface Specialist, Street Medic, Urban Cartographer, Deepweb Courier, AR Technician, Reality Architect, Cybernetic Prosthetist, Black Market Coder, AI Whisperer, Mesh Network Installer, Social Credit Auditor, Sleep Cycle Optimizer, InfoSec Consultant, Digital Janitor, Crypto Miner, Reputation Engineer, Emotion Analyst, Surveillance Coordinator, Life Streamer, Algorithmic Influencer, Virtual Real Estate Agent, Mood Curator, Psychographic Profiler, Hacktivist, Quantum Systems Repair, Firmware Blacksmith, Neural Ad Coder, Food Ration Controller, Drone Traffic Moderator, Urban Horticulturist, Synthetic Pet Groomer, Nano-Medicine Technician, Adblock Negotiator, Firewall Technician, Viral Content Auditor, Grey Market Vendor, Emotion Synth Composer, Industrial Cleaner, Corporate Spy, Simulated Combat Coach, Autonomous Fleet Dispatcher, Cybernetic Tattooist, Holographic Ad Installer, Digital Doula, Encryption Specialist, Gene Therapy Advisor, Auto-Court Mediator, System Breach Containment, Nocturnal Courier, Identity Fabricator, Bio-Printer Operator, Personal Firewall Admin, Crypto Compliance Officer, Quantum Ethicist, Ghostwriter Bot Tuner, Emotional Labor Rep, Neural UX Designer, Brainwave Archivist, Disinformation Strategist, Drone Racing Promoter, Deepfake Moderator, Virtual Companion Developer, Bio-Feedback Therapist, XR Set Designer, Cyber Choir Director, Executive Data Assistant, Glitch Repair Engineer, Corporate Courier, Cybernetics Installer, Technoforest Guide, Dream Sequence Consultant, Predictive Analytics Researcher, Remote Reality Host, Cognitive Load Manager, Digital Soul Broker, Peer-to-Peer Courier, Neurotrend Analyst, Surveillance Drone Mechanic, Discreet Extraction Specialist, Sensory Architect, Quantum Logistics Driver, Filter Technician, Attention Economy Analyst, Espionage Debriefer, Companion AI Programmer, Hardware Salvager, Datastream Manager, Locational Deception Consultant, Social Echo Analyst, Reality Break Facilitator, Crypto Bailiff, Nanodust Handler, Underground Med-Tech, Memory Market Analyst, Holonet Repair Agent, Counter-AI Trainer, Emotion Regulation Consultant, Supply Chain Cipherer, Mesh Whisperer, Deep Sea Data Diver, Emotional Drain Monitor, Virtual Idol Manager, Proxy Tester, Subnet Walker, Cognitive Freelance Contractor, Spoofing Consultant, Shadow Account Manager, Neural Load Tester, Technowaste Reclaimer, AR Graffiti Curator, UX Disruption Specialist, Loyalty Score Auditor, App Deathmatch Commentator, Network Silence Coordinator, Biometric Replicator, Counterfeit Detection Analyst, Grid Edge Maintainer, Illegal Clone Support, Quantum Code Synthesist, Urban Flood Monitor, Sleep Regime Technician, AI Karma Tracker, Dust City Courier, Noise Pollution Mapper, Societal Behavior Forecaster, Panic Response Strategist, Hidden Server Host, Desensitization Expert, Industrial Psychochemist, Surveillance Leak Fixer, Gamified Incentive Designer, Metaverse Cartographer, Corporate Loyalty Trainer, Neural Stim Therapist, Freelance Synth-Pop Producer, Data Death Cleanup Crew, Mind Wipe Operator, Encrypted Storage Handler, Identity Recovery Liaison, Sensory Input Tuner, Anti-Viral Bot Tamer, Sentience Debate Moderator, Fear Index Analyst, Hyperloop Station Guard, Light Pollution Auditor, Tactical Network Mapper, Augmented Urban Planner, Predictive Policing Coder, Sleep Disruption Specialist, Digital Will Executor, Augmented Pet Trainer, Emotional Forecast Broadcaster, Sleep Ad Targeter, Smog Net Maintainer, Empathy Score Analyst, Media Delay Engineer, Personal Algorithm Coach, Nanotech Mascot Handler, Temporal Data Analyst, Surveillance Infrastructure Planner, Neural Addiction Therapist, Thoughtloop Debugger, Augment Rights Advisor, Consciousness Transfer Consultant, AI Ethics Enforcement, Drone Conflict Negotiator, Corporate Crisis Designer, Stress Decay Analyst, Subliminal Content Reviewer, Proxy Vote Distributor, Offline Asset Locator, Shadow Labor Unionist, Voiceprint Scrubber, Algorithmic Pacing Designer, Heat Signature Analyst, Code Tattoo Artist, Black Budget Operator, Memory Firewall Installer, Instant Justice Agent, Scent Simulation Technician, Entropy Stabilizer, Code Entanglement Specialist, Gray Zone Trade Broker, Virtual Heist Planner, Self-Destruct Circuit Inspector, Signal Echo Mapper, Disruptive Presence Coach, Neural Leak Patch Technician, Stream Reroute Operator, Synthetic Food Designer, Spatial Integrity Monitor, Public Sentiment Tracker, Loyalty Chip Installer, Fake News Architect, Emotion Obfuscation Designer, Adaptive Persona Coder, Context Collapse Analyst, Urban Myth Curator, Ghost Comm Specialist, Trace Erasure Operative, Info Combat Trainer, Botnet Integrator, [ENCRYPTED]";
     const dataBiasesList = "High Political / Low Retail, Entertainment-Heavy, Tech-Centric Query Loop, Low Interaction / High Consumption, Satirical Lean, Conspiracy-Adaptive, Spiritual Wellness Bias, Crypto-Finance Overload, Search Engine Monogamy, Visual Media Preference, Audio-Centric Browsing, Doomscrolling Addict, Shopping Avoidant, Algorithm Loyalist, Cross-Platform Lurker, Reaction Feed Engaged, Speculative Query Pattern, Scientific Inquiry Clustered, Productivity App Dependent, Relationship-Oriented Queries, Late-Night Activity Spike, Emotional Trigger Responsive, Self-Help Pattern Flagged, News Aggregator Devoted, Identity Exploration Phase, Fringe Forum Access Detected, Tab Overload Detected, High Bounce Rate, Predictable Scroll Path, Privacy-Centric Surfing, Meme Cycle Addict, Political Polarity: Left, Political Polarity: Right, Libertarian Lean Detected, Surveillance Paranoia Pattern, Mental Health Topic Cluster, Conspiracy Entanglement Risk, Echo Chamber Reinforcement, Religious Query Bias: Christian, Religious Query Bias: Esoteric, NSFW Escalation Pattern, AI Curiosity Spikes, Fashion Loop Engagement, Frequent TOS Violations, Minimal Content Creation, Aggressive Comment History, Censorship Sensitivity Pattern, Data Hoarder Tendencies, Mobile-First Query Behavior, Keyboard Minimalist, Content Obsession Index: High, Authority Resistance Behavior, Repetition Loop: Cooking, Fitness Obsession Detected, Parental Content Filters: Disabled, Neurodivergence Topic Cluster, Gender Identity Focus, Minimalist Lifestyle Pattern, Cybersecurity Focused Search, DIY Learning Pattern, Corporate Structure Curiosity, Fringe Economy Interest, Travel Inspiration Focus, Food Obsession: Street Style, Escapism Loop: Fantasy, Mental Health Algorithm Triggered, Social Engineering Curiosity, Privacy Tools Query History, Digital Nomad Queries, Content Creation Software Bias, Real-Time News Obsession, Social Media Detox Searches, NFT/Blockchain Trend Focus, Self-Quantification Behavior, Psychedelic Curiosity Cluster, Mindfulness & Meditation Priority, Military Industrial Complex Interest, Urban Farming Exploration, Survivalist Tendencies, Law Enforcement Protocol Interest, Cancel Culture Keywords, Cancel Culture Avoidance, Empathy-Driven Queries, Hype-Driven Consumption Pattern, Indie Art Discovery Trend, Counterculture Search Behavior, Academic Research Habits, Classified Files Curiosity, Deep Web Interest Spike, Time Management Strategy Bias, Foreign Policy Focus, Education System Scrutiny, Tech Ethics Pattern, Neural Link Curiosity, Hyperlink Traversal Habit, Bot Interaction Density: High, Job Market Tracking Loop, Geo-Political Anomaly Detection, Urban Planning Curiosity, Psychological Warfare Keywords, True Crime Saturation, Astrology & Occult Obsession, Energy Healing Research, High-Frequency Stock Tracking, Ghost Tech Enthusiasm, Gamification Query Bias, Freelance Economy Loop, Gig Culture Patterns, Transhumanism Interest Spikes, Biohacking Curiosity, Predictive Modeling Queries, Search Depth: 12+ Layers, Link Avoidant Behavior, Native App Preference, VR/AR Tech Curiosity, Censorship Tool Usage, Offline Query Buffering, Dark UX Interest Spike, Zero-Knowledge Proof Research, Ethics of Automation Pattern, Content Saturation Limit Exceeded, Passive Watch Behavior, Active Share Profile, Social Currency Chasing, Signal vs. Noise Confusion, Political Extremism Risk, Content Credibility Doubt, Sensationalism Bias, Wellness Consumer Loop, Economic Inequality Focus, Data Privacy Legal Focus, Targeted Ads Resistance, Community-Driven Content Consumption, Fan Theory Overengagement, Parody Misclassification Risk, Visual Misinformation Blindspot, Algorithm Obedience Detected, Click Path Redundancy, Context Switching Delay, Cognitive Bias Reinforcement, Multilingual Query Drift, Digital Burnout Risk, Predictability Score: High, Exploratory Behavior Suppressed, Authority Trust Score: Low, Public Policy Tracking, Global Crisis Monitoring, Academic Source Preference, Infotainment Loop Bias, Hyper-Relevant Feed Pattern, Recommendation Cycle Repetition, Keyword Density: Belief-Driven, Propaganda Identification Pattern, Content Skimming Flag, Tactical Resource Focus, Social Justice Alignment, Anarchist Thought Pattern, Eco-Activism Signal, Nationalist Symbol Detection, Humor-Driven Engagement, Chronically Online Profile, Gamified Economy Curiosity, Data-Driven Identity Formation, Self-Surveillance Acceptance, Marginalized Voice Amplification, Government Funding Queries, Mental Health App Overlap, Low Political Literacy, Subcultural Vocabulary Match, Brand Avoidance Pattern, User-Agent Spoofing Detected, Query Window Clustering, Hyperlink Chaining Behavior, Behaviorally Tracked Awareness, Linguistic Bias Detected, FOMO-Driven Search Activity, Lifestyle Simulation Interest, Shadow Banning Anxiety Pattern, High Keyword Retention, Low Keyword Clarity, Language Complexity: Elevated, Political Disassociation, Anti-Commercialism Pattern, Infinite Scroll Dependency, Influencer Tracking Pattern, Risk Aversion Tendency, In-Group Language Preference, Paranoia Query Clustering, Accelerated Search Behavior, Low Query Diversity, Unusual Device-Content Ratio, Sensory Content Seeking, Neuro-Aesthetic Preference, Cultural Artifact Curiosity, AI Alignment Research, Bias Correction History, Fringe Science Pattern, Government Black Budget Interest, Avatar-Based Identity Interest, Quantum Computing, Deep Web Curiosity, Immoral Deviancy";
@@ -448,6 +516,8 @@
       document.getElementById('bias-text').textContent = '--';
       document.getElementById('vice-text').textContent = '--';
       subjectIdEl.textContent = 'ID // STANDBY';
+      if (mobileVocationEl) mobileVocationEl.textContent = 'AWAITING TARGET';
+      if (mobileSubEl) mobileSubEl.textContent = 'Tap + Details for full intel';
     }
 
     function generateNewTargetData(force = false) {
@@ -462,15 +532,22 @@
 
       vocationEl.classList.remove('text-rose-400');
       const selectedVocation = randomFrom(vocations);
+      const selectedAsset = randomFrom(assetIndexes);
+      const selectedBias = randomFrom(dataBiases);
+      const selectedVice = randomFrom(viceProfiles);
+
       if (selectedVocation === '[ENCRYPTED]' || selectedVocation === '[CLASSIFIED]') {
         animateText(vocationEl, selectedVocation);
         vocationEl.classList.add('text-rose-400');
       } else {
         animateText(vocationEl, selectedVocation);
       }
-      animateText(assetEl, randomFrom(assetIndexes));
-      animateText(biasEl, randomFrom(dataBiases));
-      animateText(viceEl, randomFrom(viceProfiles));
+      animateText(assetEl, selectedAsset);
+      animateText(biasEl, selectedBias);
+      animateText(viceEl, selectedVice);
+
+      if (mobileVocationEl) animateText(mobileVocationEl, selectedVocation);
+      if (mobileSubEl) mobileSubEl.textContent = `${selectedVice} • ${selectedAsset}`;
     }
 
     async function loadFaceModels() {
@@ -764,8 +841,19 @@
       isFrozen = !isFrozen;
       freezeBtn.setAttribute('aria-pressed', String(isFrozen));
       freezeBtn.textContent = isFrozen ? 'Locked' : 'Lock';
-      showToast(isFrozen ? 'TARGET DOSSIER LOCKED' : 'LIVE SCAN RESUMED');
+      showToast(isFrozen ? 'TARGET DOSSIER LOCKED' : 'LIVE SCAN RESUMED', isFrozen);
     });
+
+    function toggleMobileDossier() {
+      audio.click();
+      const expanded = bottomUiContainer.classList.toggle('mobile-expanded');
+      if (mobileExpandBtn) {
+        mobileExpandBtn.setAttribute('aria-expanded', String(expanded));
+        mobileExpandBtn.textContent = expanded ? '− Compact' : '+ Details';
+      }
+    }
+    if (mobileExpandBtn) mobileExpandBtn.addEventListener('click', toggleMobileDossier);
+    if (mobileTicker) mobileTicker.addEventListener('click', toggleMobileDossier);
 
     opticalBtn.addEventListener('click', () => {
       audio.click();
